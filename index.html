@@ -271,19 +271,23 @@ render();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 {
-// First visit from the shared link: offer the browser's install dialog (Chrome/Edge), or explain how elsewhere.
-const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-const seen=(()=>{try{return localStorage.getItem('inst-skip')}catch(e){return null}})();
-const box=$('inst'),btn=$('instBtn'),how=$('instHow');
+// Shared link opened in the browser: offer install (Chrome/Edge); once installed, send the user to the app window.
+const inApp=['standalone','minimal-ui','fullscreen','window-controls-overlay'].some(m=>matchMedia(`(display-mode: ${m})`).matches)||navigator.standalone||/[?&]app\b/.test(location.search);
+const box=$('inst'),btn=$('instBtn'),how=$('instHow'),skip=$('instSkip'),h2=box.querySelector('h2'),intro=box.querySelector('p');
 let ev=null;
 const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),mobile=/Android|iPhone|iPad/.test(ua);
-const manual=()=>{if(ev)return;how.textContent=ios?"Sur iPhone : touche le bouton Partager de Safari, puis « Sur l'écran d'accueil ».":/Firefox/.test(ua)?"Firefox ne sait pas installer d'application : ouvre ce lien avec Google Chrome ou Microsoft Edge.":"Clique sur l'icône d'installation à droite de la barre d'adresse (un écran avec une flèche), ou menu ⋮ puis « Installer Fichier clients »."};
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;btn.hidden=false;how.textContent='';if(!standalone&&!seen)box.hidden=false});
-btn.addEventListener('click',async()=>{if(!ev)return;ev.prompt();const r=await ev.userChoice;ev=null;btn.hidden=true;if(r.outcome==='accepted'){how.textContent="C'est installé ! L'application s'ouvre dans sa propre fenêtre et se trouve dans le menu Démarrer.";setTimeout(()=>box.hidden=true,4000)}else manual()});
-$('instSkip').addEventListener('click',()=>{box.hidden=true;try{localStorage.setItem('inst-skip','1')}catch(e){}});
-addEventListener('appinstalled',()=>{box.hidden=true});
-if(!standalone&&!seen){box.hidden=false;setTimeout(manual,1500)}
-if(mobile)btn.textContent='Installer sur ce téléphone';
+const installed=()=>{ev=null;btn.hidden=true;h2.textContent="L'application est installée";intro.textContent=mobile?"Ouvre « Fichier clients » depuis l'écran d'accueil de ton téléphone pour enregistrer tes clients.":"Ouvre « Fichier clients » depuis le menu Démarrer (ou l'icône sur le bureau) pour enregistrer tes clients. Tu peux fermer cet onglet.";how.textContent='';skip.textContent='Rester dans le navigateur';box.hidden=false};
+const manual=()=>{if(ev||!btn.hidden)return;how.textContent=ios?"Sur iPhone : touche le bouton Partager de Safari, puis « Sur l'écran d'accueil ».":/Firefox/.test(ua)?"Firefox ne sait pas installer d'application : ouvre ce lien avec Google Chrome ou Microsoft Edge.":"Si l'application est déjà installée, ouvre « Fichier clients » depuis le menu Démarrer. Sinon, clique sur l'icône d'installation à droite de la barre d'adresse."};
+skip.addEventListener('click',()=>{box.hidden=true});
+if(!inApp){
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;btn.hidden=false;how.textContent=''});
+ btn.addEventListener('click',async()=>{if(!ev)return;ev.prompt();const r=await ev.userChoice;if(r.outcome==='accepted')installed();else{ev=null;btn.hidden=true;manual()}});
+ addEventListener('appinstalled',installed);
+ box.hidden=false;
+ navigator.getInstalledRelatedApps?.().then(a=>{if(a.length)installed()}).catch(()=>{});
+ setTimeout(manual,1500);
+ if(mobile)btn.textContent='Installer sur ce téléphone';
+}
 }
 console.assert(norm({tel:612,statut:'x'}).tel==='612'&&norm({statut:'x'}).statut==='Reçu','norm');
 }
