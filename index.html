@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#121418">
@@ -100,13 +100,17 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 .inst p{margin:0;color:var(--mut);font-size:16px}
 .inst .how{color:var(--ink)}
 .btn.big{height:52px;padding:0 28px;font-size:17px}
+.inst form.card{width:min(400px,100%)}
+.inst input{height:48px;width:100%;border:1px solid var(--line);background:var(--tile);border-radius:12px;padding:0 14px;font-size:16px}
+.inst .btn.big{width:100%}
+#sync{color:var(--mut)}
 </style>
 </head>
 <body>
 <header>
  <div>
   <h1>Fichier clients</h1>
-  <p class="sum" id="sum">&nbsp;</p>
+  <p class="sum"><span id="sum">&nbsp;</span><span id="sync"></span></p>
  </div>
  <div class="tools">
   <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Nom, numéro, IMEI…" aria-label="Rechercher un client"></label>
@@ -118,8 +122,20 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 <div class="alert" id="alert" role="alert" hidden></div>
 <nav class="segs" aria-label="Filtrer par suivi"><div class="seg" id="segs"></div></nav>
 <main><div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div></main>
-<footer><span>Enregistré automatiquement sur ce PC. Pense à faire une sauvegarde de temps en temps.<button class="lnk" id="bk">Sauvegarder</button><button class="lnk" id="rs">Restaurer</button><input type="file" id="rsf" accept=".json,application/json" hidden></span><span><kbd>Entrée</kbd> ligne suivante · <kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau client</span></footer>
+<footer><span>Enregistré automatiquement sur ce PC. Pense à faire une sauvegarde de temps en temps.<button class="lnk" id="bk">Sauvegarder</button><button class="lnk" id="rs">Restaurer</button><button class="lnk" id="logout" hidden>Déconnexion</button><input type="file" id="rsf" accept=".json,application/json" hidden></span><span><kbd>Entrée</kbd> ligne suivante · <kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau client</span></footer>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tbtn">Annuler</button></div>
+<div class="inst" id="auth" hidden>
+ <form class="card" id="authForm">
+  <img src="icon-192.png" alt="" width="72" height="72">
+  <h2>Connexion</h2>
+  <p>Connecte-toi pour partager la même liste de clients sur tous vos PC.</p>
+  <input id="authEmail" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required>
+  <input id="authPass" type="password" autocomplete="current-password" placeholder="Mot de passe (8 caractères minimum)" aria-label="Mot de passe" minlength="8" required>
+  <button class="btn pri big" id="authIn">Se connecter</button>
+  <button class="lnk" type="button" id="authUp">Créer un compte</button>
+  <p class="how" id="authMsg" role="status"></p>
+ </form>
+</div>
 <div class="inst" id="inst" hidden>
  <div class="card">
   <img src="icon-192.png" alt="" width="88" height="88">
@@ -130,6 +146,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
   <button class="lnk" id="instSkip">Continuer dans le navigateur</button>
  </div>
 </div>
+<script src="supabase.js"></script>
 <script>
 {
 const KEY='clients-tel-v1';
@@ -163,7 +180,7 @@ let saveTimer=null,pending=false,locked=true; // locked until load succeeds: nev
 function save(){
  clearTimeout(saveTimer);
  if(locked)return;
- try{api.save(rows);pending=false;alertMsg('')}
+ try{api.save(rows);pending=false;alertMsg('');schedulePush()}
  catch(e){pending=true;alertMsg("Enregistrement impossible (stockage plein ou bloqué). Clique sur « Sauvegarder » en bas pour garder une copie.")}
 }
 function saveSoon(){if(locked)return;pending=true;clearTimeout(saveTimer);saveTimer=setTimeout(save,400)}
@@ -266,9 +283,87 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();addRow()}
 });
 
+// ---- Synchro Supabase : une liste partagée entre les comptes autorisés (table public.autorises) ----
+const SB_URL='https://laijahwznaceehycoiag.supabase.co',SB_KEY='sb_publishable_j95FNfk-LTc-Djz-3Z9hQg_073VDvjt';
+const F=['id',...COLS.map(c=>c[0])];
+const pick=r=>Object.fromEntries(F.map(k=>[k,String(r[k]??'')]));
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let base=lsGet('clients-base')||{},sb=null,user=null,busy=false,again=false,pushT=null,deferRender=false;
+const syncState=t=>{$('sync').textContent=t?' · '+t:''};
+const changed=r=>JSON.stringify(pick(r))!==base[r.id];
+// Server row s: applied unless we have an unsent local edit on that client (ours is sent next and wins).
+function applyRemote(s){
+ const i=rows.findIndex(r=>r.id===s.id);
+ if(i>=0&&changed(rows[i]))return false;
+ if(s.supprime){if(i>=0)rows.splice(i,1);delete base[s.id]}
+ else{const n=norm(s);if(i>=0)rows[i]=n;else rows.push(n);base[s.id]=JSON.stringify(pick(n))}
+ return true;
+}
+const rerender=()=>{if($('body').contains(document.activeElement)){deferRender=true;counts()}else render()};
+$('body').addEventListener('focusout',()=>setTimeout(()=>{if(deferRender&&!$('body').contains(document.activeElement)){deferRender=false;render()}}));
+function schedulePush(){if(!user)return;clearTimeout(pushT);pushT=setTimeout(upload,700)}
+async function upload(){
+ if(!user||locked)return;
+ if(busy){again=true;return}
+ busy=true;
+ try{
+  const ids=new Set(rows.map(r=>r.id));
+  const up=rows.filter(changed).map(pick);
+  const del=Object.keys(base).filter(id=>!ids.has(id));
+  if(up.length||del.length)syncState('envoi…');
+  if(up.length){const {data,error}=await sb.from('clients').upsert(up.map(r=>({...r,supprime:false}))).select();if(error)throw error;for(const s of data)base[s.id]=JSON.stringify(pick(norm(s)))}
+  if(del.length){const {error}=await sb.from('clients').update({supprime:true}).in('id',del);if(error)throw error;del.forEach(id=>delete base[id])}
+  lsSet('clients-base',base);syncState('synchronisé');
+ }catch(e){syncState(navigator.onLine?'erreur de synchro, nouvel essai bientôt':'hors ligne');clearTimeout(pushT);pushT=setTimeout(upload,15000)}
+ busy=false;if(again){again=false;upload()}
+}
+async function resync(){
+ if(!user)return;
+ try{
+  const {data:ok,error:e1}=await sb.from('autorises').select('email').limit(1);if(e1)throw e1;
+  if(!ok.length){syncState('compte non autorisé');alertMsg(`Le compte ${user.email} n'est pas autorisé à partager la liste. Il faut l'ajouter dans la base (table autorises).`);return}
+  const {data,error}=await sb.from('clients').select('*');if(error)throw error;
+  data.forEach(applyRemote);lsSet('clients-base',base);try{api.save(rows)}catch(e){}
+  rerender();await upload();
+ }catch(e){syncState(navigator.onLine?'erreur de synchro':'hors ligne')}
+}
+async function connected(u){
+ if(user?.id===u.id)return;
+ user=u;$('auth').hidden=true;$('logout').hidden=false;syncState('connexion…');
+ sb.channel('clients').on('postgres_changes',{event:'*',schema:'public',table:'clients'},p=>{
+  if(p.new?.id&&applyRemote(p.new)){lsSet('clients-base',base);try{api.save(rows)}catch(e){}rerender()}
+ }).subscribe();
+ await resync();
+}
+async function startSync(){
+ if(SB_URL.startsWith('__')||!window.supabase)return;
+ sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'fc-auth'}});
+ sb.auth.onAuthStateChange((ev,s)=>{if(s?.user)setTimeout(()=>connected(s.user))});
+ const {data:{session}}=await sb.auth.getSession();
+ if(session)connected(session.user);else{$('auth').hidden=false;syncState('non connecté')}
+ addEventListener('online',resync);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resync()});
+}
+const authMsg=t=>{$('authMsg').textContent=t};
+const creds=()=>({email:$('authEmail').value.trim().toLowerCase(),password:$('authPass').value});
+$('authForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!sb)return;authMsg('Connexion…');
+ const {error}=await sb.auth.signInWithPassword(creds());
+ if(error)authMsg(/confirm/i.test(error.message)?"Confirme d'abord ton email avec le lien reçu, puis reconnecte-toi.":/invalid/i.test(error.message)?'Email ou mot de passe incorrect.':'Connexion impossible : '+error.message);
+});
+$('authUp').addEventListener('click',async()=>{
+ if(!sb||!$('authForm').reportValidity())return;authMsg('Création du compte…');
+ const {data,error}=await sb.auth.signUp({...creds(),options:{emailRedirectTo:location.origin+location.pathname}});
+ if(error)authMsg('Création impossible : '+error.message);
+ else if(!data.session)authMsg("Compte créé. Ouvre l'email reçu et clique sur le lien de confirmation, puis reviens te connecter ici.");
+});
+$('logout').addEventListener('click',async()=>{await sb?.auth.signOut();location.reload()});
+
 try{const d=api.load();rows=Array.isArray(d)?d.filter(r=>r&&typeof r==='object').map(norm):[];locked=false}
 catch(e){rows=[];alertMsg('Lecture des données impossible : rien ne sera enregistré. Utilise « Restaurer » avec ta dernière sauvegarde.')}
 render();
+startSync();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 {
