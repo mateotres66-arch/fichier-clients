@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#121418">
+<link rel="icon" href="icon-192.png">
+<title>Fichier clients téléphonie</title>
+<style>
+/* VOICE work, shop counter tool
+   IDEA the shop's client ledger, behaving like a spreadsheet you type into
+   PICTURE the editable table itself, full width
+   COLOUR white, ink #121418, soft grey #F5F5F7, one red only for errors
+   TYPE Segoe UI Variable (system font, works offline)
+   LAYOUT title + counts left, tools right; status segments; table. Phone: rows become cards */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0f12);--ink:light-dark(#121418,#f2f3f5);--mut:light-dark(#6b6f76,#9a9ea6);--tile:light-dark(#f5f5f7,#17191d);--tile2:light-dark(#ebebef,#22252b);--line:light-dark(#e7e7eb,#272a31);--err:light-dark(#c0362c,#ff7a6e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+header{padding:22px max(3vw,16px) 14px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
+h1{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-size:clamp(28px,3.2vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.sum{color:var(--mut);margin:6px 0 0}
+.sum b{color:var(--ink);font-weight:600}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.search{position:relative}
+.search input{height:44px;width:min(320px,80vw);border:1px solid var(--line);background:var(--tile);border-radius:12px;padding:0 14px 0 38px;font-size:16px}
+.search svg{position:absolute;left:12px;top:13px;width:18px;height:18px;stroke:var(--mut)}
+.btn{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--tile)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri:hover{opacity:.88}
+.btn:disabled{opacity:.4;cursor:default}
+.lnk{border:0;background:none;padding:0;margin-left:10px;cursor:pointer;color:inherit;font-size:inherit;text-decoration:underline;text-underline-offset:3px}
+.lnk:hover{color:var(--ink)}
+.alert{margin:0 max(3vw,16px) 12px;padding:12px 16px;border-radius:12px;background:var(--err);color:#fff;font-weight:500}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.segs{padding:0 max(3vw,16px) 12px;display:flex;gap:4px;overflow-x:auto}
+.seg{display:flex;gap:2px;background:var(--tile);padding:4px;border-radius:12px}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;cursor:pointer;white-space:nowrap;color:var(--mut);font-weight:500}
+.seg button span{margin-left:6px;font-variant-numeric:tabular-nums;opacity:.7}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.08),0 2px 8px rgb(0 0 0/.05)}
+main{flex:1;padding:0 max(3vw,16px) 12px;display:flex;flex-direction:column;min-height:0}
+.wrap{flex:1;overflow:auto;border:1px solid var(--line);border-radius:14px;min-height:300px}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:1460px}
+th{position:sticky;top:0;z-index:1;background:var(--tile);text-align:left;font-weight:600;font-size:13px;color:var(--mut);padding:0;border-bottom:1px solid var(--line)}
+th button{all:unset;display:flex;gap:6px;align-items:center;padding:11px 10px;cursor:pointer;width:100%;box-sizing:border-box}
+th button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+th[aria-sort] button{color:var(--ink)}
+td{border-bottom:1px solid var(--line);padding:0;vertical-align:middle}
+td+td,th+th{border-left:1px solid var(--line)}
+tr:hover td{background:color-mix(in srgb,var(--tile) 60%,transparent)}
+td.n{width:44px;text-align:center;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+td input,td select{border:0;background:transparent;width:100%;padding:10px;font-size:15px;height:42px;border-radius:0}
+td input:focus,td select:focus{outline:2px solid var(--ink);outline-offset:-2px;background:var(--bg)}
+td input.mono{font-variant-numeric:tabular-nums;letter-spacing:.01em}
+td input.bad{color:var(--err);text-decoration:underline wavy var(--err) 1px;text-underline-offset:4px}
+select.st{appearance:none;cursor:pointer;font-weight:500;padding:0 10px}
+.pill{display:inline-block}
+.s0{color:var(--ink)}
+.s1{background:var(--tile)!important}
+.s2{background:var(--tile2)!important}
+.s3{background:var(--ink)!important;color:var(--bg)!important}
+.s4{color:var(--mut);text-decoration:line-through}
+td.x{width:44px;text-align:center}
+td.x button{width:36px;height:36px;border:0;background:none;border-radius:9px;cursor:pointer;color:var(--mut);font-size:20px;line-height:1}
+td.x button:hover{background:var(--tile2);color:var(--ink)}
+.empty td{padding:40px;text-align:center;color:var(--mut)}
+footer{padding:4px max(3vw,16px) 16px;color:var(--mut);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between}
+kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--tile)}
+.toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px rgb(0 0 0/.18);opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1;pointer-events:auto}
+.toast button{border:0;background:color-mix(in srgb,var(--bg) 18%,transparent);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:760px){
+ body{display:block;height:auto}
+ .wrap{border:0;overflow:visible}
+ table{min-width:0}
+ thead{display:none}
+ tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;padding:6px;position:relative}
+ td,td+td{border:0;display:block}
+ td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut);padding:6px 10px 0}
+ td input,td select{height:38px;padding:4px 10px 8px;font-size:16px}
+ td.w{grid-column:1/-1}
+ td.n{position:absolute;top:8px;right:52px;width:auto}
+ td.n::before,td.x::before{display:none}
+ td.x{position:absolute;top:4px;right:4px;width:auto}
+ tr:hover td{background:none}
+ .empty{display:block;border:0}
+}
+.inst{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;place-items:center;padding:24px}
+.inst .card{max-width:440px;text-align:center;display:grid;justify-items:center;gap:14px}
+.inst img{border-radius:22px;box-shadow:0 10px 30px rgb(0 0 0/.15)}
+.inst h2{font-size:clamp(28px,4vw,36px);line-height:1.05;letter-spacing:-.02em;margin:6px 0 0}
+.inst p{margin:0;color:var(--mut);font-size:16px}
+.inst .how{color:var(--ink)}
+.btn.big{height:52px;padding:0 28px;font-size:17px}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <h1>Fichier clients</h1>
+  <p class="sum" id="sum">&nbsp;</p>
+ </div>
+ <div class="tools">
+  <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Nom, numéro, IMEI…" aria-label="Rechercher un client"></label>
+  <button class="btn" id="undo" disabled>Annuler</button>
+  <button class="btn" id="csv">Exporter Excel</button>
+  <button class="btn pri" id="add">+ Nouveau client</button>
+ </div>
+</header>
+<div class="alert" id="alert" role="alert" hidden></div>
+<nav class="segs" aria-label="Filtrer par suivi"><div class="seg" id="segs"></div></nav>
+<main><div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div></main>
+<footer><span>Enregistré automatiquement sur ce PC. Pense à faire une sauvegarde de temps en temps.<button class="lnk" id="bk">Sauvegarder</button><button class="lnk" id="rs">Restaurer</button><input type="file" id="rsf" accept=".json,application/json" hidden></span><span><kbd>Entrée</kbd> ligne suivante · <kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau client</span></footer>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tbtn">Annuler</button></div>
+<div class="inst" id="inst" hidden>
+ <div class="card">
+  <img src="icon-192.png" alt="" width="88" height="88">
+  <h2>Installer Fichier clients</h2>
+  <p>L'application s'installe sur ce PC en un clic. Elle aura son icône, sa propre fenêtre et fonctionnera même sans internet. Tes clients restent enregistrés sur cet appareil.</p>
+  <button class="btn pri big" id="instBtn" hidden>Installer sur ce PC</button>
+  <p class="how" id="instHow"></p>
+  <button class="lnk" id="instSkip">Continuer dans le navigateur</button>
+ </div>
+</div>
+<script>
+{
+const KEY='clients-tel-v1';
+const ST=['Reçu','Diagnostic','En réparation','Prêt','Rendu'];
+const COLS=[['nom','Nom',''],['prenom','Prénom',''],['tel','Téléphone','mono'],['adresse','Adresse','w'],['modele','Appareil',''],['imei','IMEI','mono'],['statut','Suivi',''],['date','Entrée',''],['notes','Notes','w']];
+const W={nom:'120px',prenom:'110px',tel:'140px',adresse:'220px',modele:'140px',imei:'160px',statut:'140px',date:'140px',notes:'220px'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dayStr=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const luhn=s=>{let t=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2===0){d*=2;if(d>9)d-=9}t+=d}return (10-t%10)%10};
+const imeiOk=v=>/^\d{15}$/.test(v)&&luhn(v.slice(0,14))===+v[14];
+const fmtTel=v=>{const d=v.replace(/\D/g,'');return d.length===10?d.replace(/(\d{2})(?=\d)/g,'$1 '):v.trim()};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:''});
+console.assert(imeiOk('490154203237518')&&!imeiOk('490154203237519'),'luhn');
+
+// Data lives in this browser's localStorage for this site; "Sauvegarder" writes a JSON copy the user keeps.
+const api={
+ load:()=>{const t=localStorage.getItem(KEY);return t?JSON.parse(t):null},
+ save:r=>localStorage.setItem(KEY,JSON.stringify(r))
+};
+const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(!ST.includes(o.statut))o.statut='Reçu';return o};
+const alertMsg=m=>{$('alert').textContent=m;$('alert').hidden=!m};
+navigator.storage?.persist?.().catch(()=>{});
+
+let rows=[],undo=[],filt='Tous',q='',sort={k:'date',dir:-1},before=null;
+let saveTimer=null,pending=false,locked=true; // locked until load succeeds: never overwrite a file we failed to read
+
+function save(){
+ clearTimeout(saveTimer);
+ if(locked)return;
+ try{api.save(rows);pending=false;alertMsg('')}
+ catch(e){pending=true;alertMsg("Enregistrement impossible (stockage plein ou bloqué). Clique sur « Sauvegarder » en bas pour garder une copie.")}
+}
+function saveSoon(){if(locked)return;pending=true;clearTimeout(saveTimer);saveTimer=setTimeout(save,400)}
+addEventListener('beforeunload',()=>{if(pending)save()});
+
+function push(snap){undo.push(snap??JSON.stringify(rows));if(undo.length>60)undo.shift();$('undo').disabled=false}
+function doUndo(){if(!undo.length)return;rows=JSON.parse(undo.pop());$('undo').disabled=!undo.length;save();render()}
+
+function visible(){
+ const n=q.toLowerCase(),nd=q.replace(/\D/g,'');
+ return rows.filter(r=>(filt==='Tous'||r.statut===filt)&&(!n||COLS.some(([k])=>String(r[k]).toLowerCase().includes(n))||(nd.length>2&&(r.tel.replace(/\D/g,'').includes(nd)||r.imei.includes(nd)))))
+  .sort((a,b)=>{const k=sort.k,x=k==='statut'?ST.indexOf(a[k]):String(a[k]).toLowerCase(),y=k==='statut'?ST.indexOf(b[k]):String(b[k]).toLowerCase();return (x>y?1:x<y?-1:0)*sort.dir});
+}
+
+function cell(r,[k,l,c]){
+ const v=r[k]??'';
+ let f;
+ if(k==='statut')f=`<select data-k="statut" class="st s${ST.indexOf(v)}" aria-label="${l}">${ST.map(s=>`<option${s===v?' selected':''}>${s}</option>`).join('')}</select>`;
+ else if(k==='date')f=`<input type="date" data-k="date" value="${esc(v)}" aria-label="${l}">`;
+ else{
+  const bad=k==='imei'&&v&&!imeiOk(v);
+  const im=k==='tel'?' inputmode="tel"':k==='imei'?' inputmode="numeric" maxlength="15"':'';
+  f=`<input data-k="${k}" class="${c}${bad?' bad':''}" value="${esc(v)}"${im} aria-label="${l}"${bad?' title="IMEI invalide : 15 chiffres attendus, contrôle Luhn"':''} autocomplete="off" spellcheck="false">`;
+ }
+ return `<td data-l="${l}" class="${c==='w'?'w':''}">${f}</td>`;
+}
+
+function render(){
+ const v=visible();
+ $('head').innerHTML='<th aria-label="Numéro"></th>'+COLS.map(([k,l])=>`<th style="width:${W[k]}"${sort.k===k?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="${k}">${l}${sort.k===k?(sort.dir>0?' ↑':' ↓'):''}</button></th>`).join('')+'<th aria-label="Supprimer"></th>';
+ $('body').innerHTML=v.length?v.map((r,i)=>`<tr data-id="${esc(r.id)}"><td class="n">${i+1}</td>${COLS.map(c=>cell(r,c)).join('')}<td class="x"><button data-del aria-label="Supprimer ${esc(r.prenom+' '+r.nom)}">×</button></td></tr>`).join('')
+  :`<tr class="empty"><td colspan="${COLS.length+2}">${rows.length?'Aucun client ne correspond.':'Aucun client. Clique sur « Nouveau client » pour commencer.'}</td></tr>`;
+ counts();
+}
+
+function counts(){
+ const c=Object.fromEntries(ST.map(s=>[s,0]));rows.forEach(r=>c[r.statut]=(c[r.statut]||0)+1);
+ $('segs').innerHTML=['Tous',...ST].map(s=>`<button data-f="${s}" aria-pressed="${s===filt}">${s}<span>${s==='Tous'?rows.length:c[s]}</span></button>`).join('');
+ const enCours=rows.length-c['Rendu'];
+ $('sum').innerHTML=`<b>${rows.length}</b> client${rows.length>1?'s':''} · <b>${enCours}</b> appareil${enCours>1?'s':''} en atelier · <b>${c['Prêt']}</b> prêt${c['Prêt']>1?'s':''} à rendre`;
+}
+
+function addRow(focusKey='nom'){
+ push();const r=blank();rows.push(r);
+ if(filt!=='Tous'&&filt!=='Reçu')filt='Tous';q='';$('q').value='';
+ sort={k:'date',dir:1};save();render();
+ document.querySelector(`tr[data-id="${r.id}"] [data-k="${focusKey}"]`)?.focus();
+}
+
+let tt;
+function toast(msg,act){$('tmsg').textContent=msg;$('tbtn').style.display=act?'':'none';$('tbtn').onclick=()=>{act&&act();$('toast').classList.remove('on')};$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),4000)}
+
+const body=$('body');
+body.addEventListener('focusin',e=>{if(e.target.dataset.k)before=JSON.stringify(rows)});
+body.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const r=rows.find(x=>x.id===e.target.closest('tr').dataset.id);r[k]=k==='imei'?e.target.value.replace(/\D/g,'').slice(0,15):e.target.value;if(k==='imei')e.target.value=r[k];saveSoon()});
+body.addEventListener('change',e=>{
+ const t=e.target,k=t.dataset.k;if(!k)return;
+ const r=rows.find(x=>x.id===t.closest('tr').dataset.id);
+ if(k==='tel'){r.tel=fmtTel(t.value);t.value=r.tel}
+ if(k==='imei'){const bad=r.imei&&!imeiOk(r.imei);t.classList.toggle('bad',!!bad);t.title=bad?'IMEI invalide : 15 chiffres attendus, contrôle Luhn':''}
+ if(k==='statut'){t.className='st s'+ST.indexOf(t.value);r.statut=t.value;counts()}
+ if(before&&before!==JSON.stringify(rows))push(before);before=JSON.stringify(rows);save();
+});
+body.addEventListener('keydown',e=>{
+ const t=e.target,k=t.dataset.k;if(!k||e.isComposing)return;
+ const tr=t.closest('tr');let to=null;
+ if(e.key==='Enter'&&t.tagName==='INPUT'){e.preventDefault();t.blur();to=tr.nextElementSibling;if(!to){addRow(k);return}}
+ else if(e.key==='ArrowDown'&&t.type!=='date'&&t.tagName==='INPUT')to=tr.nextElementSibling;
+ else if(e.key==='ArrowUp'&&t.type!=='date'&&t.tagName==='INPUT')to=tr.previousElementSibling;
+ if(to){e.preventDefault();const f=to.querySelector(`[data-k="${k}"]`);f?.focus();f?.select?.()}
+});
+body.addEventListener('click',e=>{
+ const b=e.target.closest('[data-del]');if(!b)return;
+ const id=b.closest('tr').dataset.id,r=rows.find(x=>x.id===id);
+ push();rows=rows.filter(x=>x.id!==id);save();render();
+ toast(`${(r.prenom+' '+r.nom).trim()||'Ligne vide'} supprimé`,doUndo);
+});
+$('head').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');if(!b)return;const k=b.dataset.sort;sort=sort.k===k?{k,dir:-sort.dir}:{k,dir:1};render()});
+$('segs').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filt=b.dataset.f;render()}});
+$('q').addEventListener('input',e=>{q=e.target.value.trim();render()});
+$('add').addEventListener('click',()=>addRow());
+$('undo').addEventListener('click',doUndo);
+$('csv').addEventListener('click',()=>{
+ // Phone/IMEI as ="..." so Excel keeps them as text; other cells starting with = + - @ are neutralised (formula injection).
+ const c=(k,v)=>{v=String(v??'');if((k==='imei'||k==='tel')&&/^\+?[\d ]+$/.test(v))return '="'+v+'"';if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[";\r\n']/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const txt='﻿'+[COLS.map(x=>x[1]).join(';'),...rows.map(r=>COLS.map(([k])=>c(k,r[k])).join(';'))].join('\r\n');
+ dl(`clients-${dayStr()}.csv`,txt,'text/csv;charset=utf-8');toast(`${rows.length} clients exportés`);
+});
+$('bk').addEventListener('click',()=>{dl(`fichier-clients-sauvegarde-${dayStr()}.json`,JSON.stringify(rows,null,1),'application/json');toast('Sauvegarde téléchargée')});
+$('rs').addEventListener('click',()=>$('rsf').click());
+$('rsf').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const d=JSON.parse(await f.text());if(!Array.isArray(d))throw 0;push();rows=d.filter(r=>r&&typeof r==='object').map(norm);locked=false;alertMsg('');save();render();toast(`${rows.length} clients restaurés`,doUndo)}
+ catch(err){toast("Ce fichier n'est pas une sauvegarde valide")}
+});
+document.addEventListener('keydown',e=>{
+ const inField=/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inField){e.preventDefault();doUndo()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();$('q').focus()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();addRow()}
+});
+
+try{const d=api.load();rows=Array.isArray(d)?d.filter(r=>r&&typeof r==='object').map(norm):[];locked=false}
+catch(e){rows=[];alertMsg('Lecture des données impossible : rien ne sera enregistré. Utilise « Restaurer » avec ta dernière sauvegarde.')}
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+{
+// First visit from the shared link: offer the browser's install dialog (Chrome/Edge), or explain how elsewhere.
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const seen=(()=>{try{return localStorage.getItem('inst-skip')}catch(e){return null}})();
+const box=$('inst'),btn=$('instBtn'),how=$('instHow');
+let ev=null;
+const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),mobile=/Android|iPhone|iPad/.test(ua);
+const manual=()=>{if(ev)return;how.textContent=ios?"Sur iPhone : touche le bouton Partager de Safari, puis « Sur l'écran d'accueil ».":/Firefox/.test(ua)?"Firefox ne sait pas installer d'application : ouvre ce lien avec Google Chrome ou Microsoft Edge.":"Clique sur l'icône d'installation à droite de la barre d'adresse (un écran avec une flèche), ou menu ⋮ puis « Installer Fichier clients »."};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;btn.hidden=false;how.textContent='';if(!standalone&&!seen)box.hidden=false});
+btn.addEventListener('click',async()=>{if(!ev)return;ev.prompt();const r=await ev.userChoice;ev=null;btn.hidden=true;if(r.outcome==='accepted'){how.textContent="C'est installé ! L'application s'ouvre dans sa propre fenêtre et se trouve dans le menu Démarrer.";setTimeout(()=>box.hidden=true,4000)}else manual()});
+$('instSkip').addEventListener('click',()=>{box.hidden=true;try{localStorage.setItem('inst-skip','1')}catch(e){}});
+addEventListener('appinstalled',()=>{box.hidden=true});
+if(!standalone&&!seen){box.hidden=false;setTimeout(manual,1500)}
+if(mobile)btn.textContent='Installer sur ce téléphone';
+}
+console.assert(norm({tel:612,statut:'x'}).tel==='612'&&norm({statut:'x'}).statut==='Reçu','norm');
+}
+</script>
+</body>
+</html>
