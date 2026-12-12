@@ -109,7 +109,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 .toast.on{opacity:1;pointer-events:auto}
 .toast button{border:0;background:color-mix(in srgb,var(--bg) 18%,transparent);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
-@media(max-width:760px){
+@media screen and (max-width:760px){
  body{display:block;height:auto}
  .wrap{border:0;overflow:visible}
  table{min-width:0}
@@ -143,12 +143,16 @@ html,body{height:auto;background:#fff;color:#111;display:block}
 body>*:not(#printout){display:none!important}
 #printout{display:block;font:10pt/1.35 "Segoe UI",system-ui,sans-serif}
 #printout h2{font-size:15pt;margin:0 0 8px}
-#printout table{border-collapse:collapse;width:100%;min-width:0;font-size:9pt}
-#printout th,#printout td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}
+#printout table{border-collapse:collapse;width:100%;min-width:0;font-size:8.5pt;line-height:1.25}
+#printout tr{page-break-inside:avoid}
+#printout th,#printout td{border-bottom:1px solid #ddd;padding:3px 5px;text-align:left;vertical-align:top}
+#printout td.c,#printout th.c{width:14px;padding-right:0}
+#printout td.st{white-space:nowrap;font-weight:600}
 #printout th{background:#f2f2f2;position:static;color:#111}
-#printout td{background:color-mix(in srgb,var(--rc) 18%,#fff)}
-#printout i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--rc)}
-#printout p{margin:10px 0 0;font-size:11pt}
+#printout i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--rc);vertical-align:middle}
+#printout .lg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:8.5pt;color:#333}
+#printout .lg span{display:inline-flex;align-items:center;gap:5px}
+#printout p{margin:10px 0 0;font-size:10pt}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
@@ -351,7 +355,8 @@ $('csv').addEventListener('click',()=>{
 });
 $('pdf').addEventListener('click',()=>{
  const v=visible(),fd=d=>d?d.split('-').reverse().join('/'):'';
- $('printout').innerHTML=`<h2>${view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')}</h2><table><thead><tr><th></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr style="--rc:${HEX[r.couleur]||'#ffffff'}"><td><i></i></td>${COLS.map(([k])=>`<td>${esc(k==='date'?fd(r[k]):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>${esc($('tot').textContent)}</p>`;
+ const P=rows.filter(isPaid),tp=P.reduce((a,r)=>a+num(r.montant),0);
+ $('printout').innerHTML=`<h2>${view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')} · ${v.length} client${v.length>1?'s':''}</h2><table><thead><tr><th class="c"></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr><td class="c">${HEX[r.couleur]?`<i style="--rc:${HEX[r.couleur]}"></i>`:''}</td>${COLS.map(([k])=>`<td${k==='statut'?' class="st"':''}>${esc(k==='date'?fd(r[k]):k==='montant'&&r[k]?eur(num(r[k])):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>Téléphones payés : <b>${P.length}</b> · Total : <b>${eur(tp)}</b></p><div class="lg">${ST.map(st=>`<span><i style="--rc:${HEX[AUTO[st]]}"></i>${st}</span>`).join('')}</div>`;
  try{print()}catch(e){toast("Impression impossible dans ce navigateur")}
 });
 $('bk').addEventListener('click',()=>{dl(`fichier-clients-sauvegarde-${dayStr()}.json`,JSON.stringify(rows,null,1),'application/json');toast('Sauvegarde téléchargée')});
