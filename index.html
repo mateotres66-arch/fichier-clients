@@ -93,6 +93,14 @@ td.x button:hover{background:var(--tile2);color:var(--ink)}
 .tot{padding:12px 4px 0;display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px}
 .tot .lnk{margin:0;font-size:15px;text-decoration:none;border-bottom:1px solid var(--line)}
 .tot .lnk:hover{border-color:var(--ink)}
+.tot{align-items:center}
+.paybtn{display:inline-flex;align-items:center;gap:12px;height:48px;padding:0 8px 0 18px;border-radius:14px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font:inherit;font-weight:600;cursor:pointer}
+.paybtn:hover{opacity:.9}
+.paybtn .pn{min-width:28px;height:28px;padding:0 8px;border-radius:99px;background:color-mix(in srgb,var(--bg) 20%,transparent);display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}
+.paybtn .pt{font-variant-numeric:tabular-nums}
+.paybtn .pa{width:32px;height:32px;border-radius:10px;background:#30a46c;color:#fff;display:grid;place-items:center;font-size:18px}
+.paybtn.back{background:var(--bg);color:var(--ink);border-color:var(--line);padding:0 18px 0 8px}
+.paybtn.back .pa{background:var(--tile);color:var(--ink)}
 .tot b{font-variant-numeric:tabular-nums}
 .empty td{padding:40px;text-align:center;color:var(--mut)}
 footer{padding:4px max(3vw,16px) 16px;color:var(--mut);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between}
@@ -223,7 +231,7 @@ const api={
  save:r=>localStorage.setItem(KEY,JSON.stringify(r))
 };
 const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(o.statut==='Information')o.statut='Information manquante';if(!ST.includes(o.statut))o.statut='Reçu';if(!HEX[o.couleur])o.couleur='';o.archive=o.archive==='h'?'h':o.archive?'1':'';return o};
+const norm=r=>{const b=blank(),o={...b};for(const k in r)if(!(k in b)&&!['supprime','maj','modifie_par'].includes(k))o[k]=r[k];for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(o.statut==='Information')o.statut='Information manquante';if(!ST.includes(o.statut))o.statut='Reçu';if(!HEX[o.couleur])o.couleur='';o.archive=o.archive==='h'?'h':o.archive?'1':'';return o};
 const alertMsg=m=>{$('alert').textContent=m;$('alert').hidden=!m};
 navigator.storage?.persist?.().catch(()=>{});
 
@@ -274,11 +282,11 @@ function render(){
 
 function counts(){
  const L=rows.filter(inView),nA=rows.filter(r=>r.archive==='1').length;
- const P=view==='payes'?L:L.filter(r=>r.statut==='Cde payée'),tot=P.reduce((a,r)=>a+num(r.montant),0);
- $('tot').innerHTML=`<button class="lnk" id="payBtn" title="Voir tous les téléphones payés">${view==='payes'?'Téléphones payés':'Cde payée'} : <b>${P.length}</b> téléphone${P.length>1?'s':''}${view==='payes'?'':' · voir tout'}</button><span>Montant total : <b>${eur(tot)}</b></span>`;
+ const P=rows.filter(isPaid),tot=P.reduce((a,r)=>a+num(r.montant),0);
+ $('tot').innerHTML=view==='payes'?`<button class="paybtn back" id="payBtn"><span class="pa" aria-hidden="true">←</span><span>Retour aux clients en cours</span></button><span>Total : <b>${eur(tot)}</b> pour ${P.length} téléphone${P.length>1?'s':''}</span>`:`<button class="paybtn" id="payBtn" title="Voir tous les téléphones payés"><span>Téléphones payés</span><span class="pn">${P.length}</span><span class="pt">${eur(tot)}</span><span class="pa" aria-hidden="true">→</span></button>`;
  $('arcBtn').textContent=view==='actifs'?`Archives (${nA})`:'← Clients en cours';document.querySelector('h1').textContent=view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients';
  const c=Object.fromEntries(ST.map(s=>[s,0]));L.forEach(r=>c[r.statut]=(c[r.statut]||0)+1);
- $('segs').innerHTML=['Tous',...ST].map(s=>`<button data-f="${s}" aria-pressed="${s===filt}">${s}<span>${s==='Tous'?L.length:c[s]}</span></button>`).join('');
+ $('segs').innerHTML=['Tous',...ST].filter(s=>s!=='Cde payée').map(s=>`<button data-f="${s}" aria-pressed="${s===filt}">${s}<span>${s==='Tous'?L.length:c[s]}</span></button>`).join('');
  const enCours=L.length-c['Information manquante']-c['Annulé'];
  if(view==='payes'){$('sum').innerHTML=`<b>${L.length}</b> téléphone${L.length>1?'s':''} payé${L.length>1?'s':''} · total <b>${eur(tot)}</b>`;return}
  if(view==='archives'){$('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} archivé${L.length>1?'s':''} · clique sur « Reprendre » pour une nouvelle prise en charge`;return}
@@ -391,7 +399,10 @@ const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let base=lsGet('clients-base')||{},sb=null,user=null,busy=false,again=false,pushT=null,deferRender=false;
 const syncState=t=>{$('sync').textContent=t?' · '+t:''};
-const changed=r=>JSON.stringify(pick(r))!==base[r.id];
+// Only fields edited here count as changes. A field missing from base (added by a newer version) is not an edit unless filled,
+// so loading a new version never pushes stale values over the shared list.
+const diffOf=r=>{if(!base[r.id])return pick(r);let b;try{b=JSON.parse(base[r.id])}catch(e){return pick(r)}const p=pick(r),o={};for(const k of F)if(k!=='id'&&(b[k]===undefined?p[k]!=='':p[k]!==b[k]))o[k]=p[k];return Object.keys(o).length?o:null};
+const changed=r=>!!diffOf(r);
 // Server row s: applied unless we have an unsent local edit on that client (ours is sent next and wins).
 let touched=false;
 // Undo snapshots taken before a remote change would wipe it (and the upload would delete it everywhere): drop them.
@@ -412,10 +423,14 @@ async function upload(){
  busy=true;
  try{
   const ids=new Set(rows.map(r=>r.id));
-  const up=rows.filter(changed).map(pick);
+  const up=rows.map(r=>[r,diffOf(r)]).filter(x=>x[1]);
   const del=Object.keys(base).filter(id=>!ids.has(id));
   if(up.length||del.length)syncState('envoi…');
-  if(up.length){const {data,error}=await sb.from('clients').upsert(up.map(r=>({...r,supprime:false}))).select();if(error)throw error;for(const s of data)base[s.id]=JSON.stringify(pick(norm(s)))}
+  for(const [r,d] of up){
+   let res=base[r.id]?await sb.from('clients').update(d).eq('id',r.id).select():null;
+   if(!res||(!res.error&&!res.data.length))res=await sb.from('clients').upsert({...pick(r),supprime:false}).select();
+   if(res.error)throw res.error;for(const s of res.data)base[s.id]=JSON.stringify(pick(norm(s)));
+  }
   if(del.length){const {error}=await sb.from('clients').update({supprime:true}).in('id',del);if(error)throw error;del.forEach(id=>delete base[id])}
   lsSet('clients-base',base);syncState('synchronisé');
  }catch(e){syncState(navigator.onLine?'erreur de synchro, nouvel essai bientôt':'hors ligne');clearTimeout(pushT);pushT=setTimeout(upload,15000)}
