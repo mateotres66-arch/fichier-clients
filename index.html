@@ -55,6 +55,9 @@ th[aria-sort] button{color:var(--ink)}
 td{border-bottom:1px solid var(--line);padding:0;vertical-align:middle}
 td+td,th+th{border-left:1px solid var(--line)}
 tr:hover td{background:color-mix(in srgb,var(--tile) 60%,transparent)}
+/* colour tag tints the whole row, light enough to keep text readable */
+tr.tint,tr.tint td{background:color-mix(in srgb,var(--rc) 18%,var(--bg))}
+tr.tint:hover td{background:color-mix(in srgb,var(--rc) 26%,var(--bg))}
 td.n{width:52px;text-align:center}
 th.c{width:52px}
 th.c button{justify-content:center}
@@ -224,7 +227,7 @@ function cell(r,[k,l,c]){
 function render(){
  const v=visible();
  $('head').innerHTML=`<th class="c"${sort.k==='couleur'?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="couleur" aria-label="Trier par couleur" title="Trier par couleur">●${sort.k==='couleur'?(sort.dir>0?' ↑':' ↓'):''}</button></th>`+COLS.map(([k,l])=>`<th style="width:${W[k]}"${sort.k===k?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="${k}">${l}${sort.k===k?(sort.dir>0?' ↑':' ↓'):''}</button></th>`).join('')+'<th aria-label="Supprimer"></th>';
- $('body').innerHTML=v.length?v.map((r,i)=>`<tr data-id="${esc(r.id)}"><td class="n"><button class="cb" data-color style="--c:${HEX[r.couleur]||'transparent'}" aria-label="Couleur : ${esc(r.couleur||'aucune')}" title="Choisir une couleur"></button></td>${COLS.map(c=>cell(r,c)).join('')}<td class="x"><button data-del aria-label="Supprimer ${esc(r.prenom+' '+r.nom)}">×</button></td></tr>`).join('')
+ $('body').innerHTML=v.length?v.map((r,i)=>`<tr data-id="${esc(r.id)}"${HEX[r.couleur]?` class="tint" style="--rc:${HEX[r.couleur]}"`:''}><td class="n"><button class="cb" data-color style="--c:${HEX[r.couleur]||'transparent'}" aria-label="Couleur : ${esc(r.couleur||'aucune')}" title="Choisir une couleur"></button></td>${COLS.map(c=>cell(r,c)).join('')}<td class="x"><button data-del aria-label="Supprimer ${esc(r.prenom+' '+r.nom)}">×</button></td></tr>`).join('')
   :`<tr class="empty"><td colspan="${COLS.length+2}">${rows.length?'Aucun client ne correspond.':'Aucun client. Clique sur « Nouveau client » pour commencer.'}</td></tr>`;
  counts();
 }
