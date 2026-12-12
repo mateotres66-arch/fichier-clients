@@ -42,7 +42,7 @@ h1{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .segs{padding:0 max(3vw,16px) 12px;display:flex;gap:4px;overflow-x:auto}
 .seg{display:flex;gap:2px;background:var(--tile);padding:4px;border-radius:12px}
-.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;cursor:pointer;white-space:nowrap;color:var(--mut);font-weight:500}
+.seg button{flex:none;border:0;background:none;padding:8px 14px;border-radius:9px;cursor:pointer;white-space:nowrap;color:var(--mut);font-weight:500}
 .seg button span{margin-left:6px;font-variant-numeric:tabular-nums;opacity:.7}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.08),0 2px 8px rgb(0 0 0/.05)}
 main{flex:1;padding:0 max(3vw,16px) 12px;display:flex;flex-direction:column;min-height:0}
@@ -55,7 +55,14 @@ th[aria-sort] button{color:var(--ink)}
 td{border-bottom:1px solid var(--line);padding:0;vertical-align:middle}
 td+td,th+th{border-left:1px solid var(--line)}
 tr:hover td{background:color-mix(in srgb,var(--tile) 60%,transparent)}
-td.n{width:44px;text-align:center;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+td.n{width:52px;text-align:center}
+th.c{width:52px}
+th.c button{justify-content:center}
+.cb{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);background:var(--c,transparent);cursor:pointer;padding:0;vertical-align:middle}
+.cb:hover{border-color:var(--ink)}
+.pal{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;gap:6px;box-shadow:0 8px 30px rgb(0 0 0/.15)}
+.pal button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:var(--c,var(--bg));color:var(--mut);cursor:pointer;padding:0;font-size:18px;line-height:1}
+.pal button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
 td input,td select{border:0;background:transparent;width:100%;padding:10px;font-size:15px;height:42px;border-radius:0}
 td input:focus,td select:focus{outline:2px solid var(--ink);outline-offset:-2px;background:var(--bg)}
 td input.mono{font-variant-numeric:tabular-nums;letter-spacing:.01em}
@@ -124,6 +131,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 <nav class="segs" aria-label="Filtrer par suivi"><div class="seg" id="segs"></div></nav>
 <main><div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div></main>
 <footer><span>Enregistré automatiquement sur ce PC. Pense à faire une sauvegarde de temps en temps.<button class="lnk" id="bk">Sauvegarder</button><button class="lnk" id="rs">Restaurer</button><button class="lnk" id="logout" hidden>Déconnexion</button><input type="file" id="rsf" accept=".json,application/json" hidden></span><span><kbd>Entrée</kbd> ligne suivante · <kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau client</span></footer>
+<div class="pal" id="pal" hidden role="menu" aria-label="Choisir une couleur"></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tbtn">Annuler</button></div>
 <div class="inst" id="auth" hidden>
  <form class="card" id="authForm">
@@ -153,6 +161,9 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 const KEY='clients-tel-v1';
 const ST=['Reçu','Diagnostic','En réparation','Commande en attente','Cde payée','Prêt','Rendu','Information'];
 const SC={'Reçu':0,'Diagnostic':1,'En réparation':2,'Commande en attente':1,'Cde payée':2,'Prêt':3,'Rendu':4,'Information':5};
+const COLORS=[['rouge','#e5484d'],['orange','#f5a524'],['jaune','#f2d024'],['vert','#30a46c'],['bleu','#3e63dd'],['violet','#8e4ec6'],['gris','#8b8d98']];
+const HEX=Object.fromEntries(COLORS);
+const crank=c=>{const i=COLORS.findIndex(x=>x[0]===c);return i<0?99:i};
 const COLS=[['nom','Nom',''],['prenom','Prénom',''],['tel','Téléphone','mono'],['adresse','Adresse','w'],['modele','Appareil',''],['imei','IMEI','mono'],['statut','Suivi',''],['date','Entrée',''],['notes','Notes','w']];
 const W={nom:'120px',prenom:'110px',tel:'140px',adresse:'220px',modele:'140px',imei:'160px',statut:'140px',date:'140px',notes:'220px'};
 const $=id=>document.getElementById(id);
@@ -163,7 +174,7 @@ const luhn=s=>{let t=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2
 const imeiOk=v=>/^\d{15}$/.test(v)&&luhn(v.slice(0,14))===+v[14];
 const fmtTel=v=>{const d=v.replace(/\D/g,'');return d.length===10?d.replace(/(\d{2})(?=\d)/g,'$1 '):v.trim()};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:''});
+const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:''});
 console.assert(imeiOk('490154203237518')&&!imeiOk('490154203237519'),'luhn');
 
 // Data lives in this browser's localStorage for this site; "Sauvegarder" writes a JSON copy the user keeps.
@@ -172,7 +183,7 @@ const api={
  save:r=>localStorage.setItem(KEY,JSON.stringify(r))
 };
 const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(!ST.includes(o.statut))o.statut='Reçu';return o};
+const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(!ST.includes(o.statut))o.statut='Reçu';if(!HEX[o.couleur])o.couleur='';return o};
 const alertMsg=m=>{$('alert').textContent=m;$('alert').hidden=!m};
 navigator.storage?.persist?.().catch(()=>{});
 
@@ -194,7 +205,7 @@ function doUndo(){if(!undo.length)return;rows=JSON.parse(undo.pop());$('undo').d
 function visible(){
  const n=q.toLowerCase(),nd=q.replace(/\D/g,'');
  return rows.filter(r=>(filt==='Tous'||r.statut===filt)&&(!n||COLS.some(([k])=>String(r[k]).toLowerCase().includes(n))||(nd.length>2&&(r.tel.replace(/\D/g,'').includes(nd)||r.imei.includes(nd)))))
-  .sort((a,b)=>{const k=sort.k,x=k==='statut'?ST.indexOf(a[k]):String(a[k]).toLowerCase(),y=k==='statut'?ST.indexOf(b[k]):String(b[k]).toLowerCase();return (x>y?1:x<y?-1:0)*sort.dir});
+  .sort((a,b)=>{const k=sort.k,rk=r=>k==='statut'?ST.indexOf(r[k]):k==='couleur'?crank(r[k]):String(r[k]).toLowerCase(),x=rk(a),y=rk(b);return (x>y?1:x<y?-1:0)*sort.dir});
 }
 
 function cell(r,[k,l,c]){
@@ -212,8 +223,8 @@ function cell(r,[k,l,c]){
 
 function render(){
  const v=visible();
- $('head').innerHTML='<th aria-label="Numéro"></th>'+COLS.map(([k,l])=>`<th style="width:${W[k]}"${sort.k===k?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="${k}">${l}${sort.k===k?(sort.dir>0?' ↑':' ↓'):''}</button></th>`).join('')+'<th aria-label="Supprimer"></th>';
- $('body').innerHTML=v.length?v.map((r,i)=>`<tr data-id="${esc(r.id)}"><td class="n">${i+1}</td>${COLS.map(c=>cell(r,c)).join('')}<td class="x"><button data-del aria-label="Supprimer ${esc(r.prenom+' '+r.nom)}">×</button></td></tr>`).join('')
+ $('head').innerHTML=`<th class="c"${sort.k==='couleur'?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="couleur" aria-label="Trier par couleur" title="Trier par couleur">●${sort.k==='couleur'?(sort.dir>0?' ↑':' ↓'):''}</button></th>`+COLS.map(([k,l])=>`<th style="width:${W[k]}"${sort.k===k?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="${k}">${l}${sort.k===k?(sort.dir>0?' ↑':' ↓'):''}</button></th>`).join('')+'<th aria-label="Supprimer"></th>';
+ $('body').innerHTML=v.length?v.map((r,i)=>`<tr data-id="${esc(r.id)}"><td class="n"><button class="cb" data-color style="--c:${HEX[r.couleur]||'transparent'}" aria-label="Couleur : ${esc(r.couleur||'aucune')}" title="Choisir une couleur"></button></td>${COLS.map(c=>cell(r,c)).join('')}<td class="x"><button data-del aria-label="Supprimer ${esc(r.prenom+' '+r.nom)}">×</button></td></tr>`).join('')
   :`<tr class="empty"><td colspan="${COLS.length+2}">${rows.length?'Aucun client ne correspond.':'Aucun client. Clique sur « Nouveau client » pour commencer.'}</td></tr>`;
  counts();
 }
@@ -268,7 +279,7 @@ $('undo').addEventListener('click',doUndo);
 $('csv').addEventListener('click',()=>{
  // Phone/IMEI as ="..." so Excel keeps them as text; other cells starting with = + - @ are neutralised (formula injection).
  const c=(k,v)=>{v=String(v??'');if((k==='imei'||k==='tel')&&/^\+?[\d ]+$/.test(v))return '="'+v+'"';if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[";\r\n']/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- const txt='﻿'+[COLS.map(x=>x[1]).join(';'),...rows.map(r=>COLS.map(([k])=>c(k,r[k])).join(';'))].join('\r\n');
+ const txt='﻿'+[[...COLS.map(x=>x[1]),'Couleur'].join(';'),...rows.map(r=>[...COLS.map(([k])=>c(k,r[k])),c('couleur',r.couleur)].join(';'))].join('\r\n');
  dl(`clients-${dayStr()}.csv`,txt,'text/csv;charset=utf-8');toast(`${rows.length} clients exportés`);
 });
 $('bk').addEventListener('click',()=>{dl(`fichier-clients-sauvegarde-${dayStr()}.json`,JSON.stringify(rows,null,1),'application/json');toast('Sauvegarde téléchargée')});
@@ -278,6 +289,25 @@ $('rsf').addEventListener('change',async e=>{
  try{const d=JSON.parse(await f.text());if(!Array.isArray(d))throw 0;push();rows=d.filter(r=>r&&typeof r==='object').map(norm);locked=false;alertMsg('');save();render();toast(`${rows.length} clients restaurés`,doUndo)}
  catch(err){toast("Ce fichier n'est pas une sauvegarde valide")}
 });
+// Colour tag: dot button in the first column opens a small palette.
+let palId=null;const pal=$('pal');
+pal.innerHTML=COLORS.map(([n,h])=>`<button data-c="${n}" style="--c:${h}" aria-label="${n}" title="${n}"></button>`).join('')+'<button data-c="" aria-label="Aucune couleur" title="Aucune couleur">×</button>';
+body.addEventListener('click',e=>{
+ const b=e.target.closest('[data-color]');if(!b)return;
+ palId=b.closest('tr').dataset.id;const r=rows.find(x=>x.id===palId);
+ pal.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===(r?.couleur||'')));
+ pal.hidden=false;const q=b.getBoundingClientRect();
+ pal.style.left=Math.max(8,Math.min(q.left,innerWidth-pal.offsetWidth-8))+'px';
+ pal.style.top=(q.bottom+pal.offsetHeight+8>innerHeight?q.top-pal.offsetHeight-6:q.bottom+6)+'px';
+ pal.querySelector('[aria-pressed=true]')?.focus();
+});
+pal.addEventListener('click',e=>{
+ const b=e.target.closest('[data-c]');if(!b)return;
+ const r=rows.find(x=>x.id===palId);pal.hidden=true;if(!r||r.couleur===b.dataset.c)return;
+ push();r.couleur=b.dataset.c;save();render();
+});
+document.addEventListener('click',e=>{if(!pal.hidden&&!pal.contains(e.target)&&!e.target.closest('[data-color]'))pal.hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')pal.hidden=true});
 document.addEventListener('keydown',e=>{
  const inField=/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inField){e.preventDefault();doUndo()}
@@ -287,7 +317,7 @@ document.addEventListener('keydown',e=>{
 
 // ---- Synchro Supabase : une liste partagée entre les comptes autorisés (table public.autorises) ----
 const SB_URL='https://laijahwznaceehycoiag.supabase.co',SB_KEY='sb_publishable_j95FNfk-LTc-Djz-3Z9hQg_073VDvjt';
-const F=['id',...COLS.map(c=>c[0])];
+const F=['id',...COLS.map(c=>c[0]),'couleur'];
 const pick=r=>Object.fromEntries(F.map(k=>[k,String(r[k]??'')]));
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
