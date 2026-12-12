@@ -91,6 +91,8 @@ td.x button.txt{width:auto;padding:0 10px;margin-right:4px;font-size:14px;font-w
 td.x button{width:36px;height:36px;border:0;background:none;border-radius:9px;cursor:pointer;color:var(--mut);font-size:20px;line-height:1}
 td.x button:hover{background:var(--tile2);color:var(--ink)}
 .tot{padding:12px 4px 0;display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px}
+.tot .lnk{margin:0;font-size:15px;text-decoration:none;border-bottom:1px solid var(--line)}
+.tot .lnk:hover{border-color:var(--ink)}
 .tot b{font-variant-numeric:tabular-nums}
 .empty td{padding:40px;text-align:center;color:var(--mut)}
 footer{padding:4px max(3vw,16px) 16px;color:var(--mut);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between}
@@ -212,7 +214,7 @@ const luhn=s=>{let t=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2
 const imeiOk=v=>/^\d{15}$/.test(v)&&luhn(v.slice(0,14))===+v[14];
 const fmtTel=v=>{const d=v.replace(/\D/g,'');return d.length===10?d.replace(/(\d{2})(?=\d)/g,'$1 '):v.trim()};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:'gris',archive:''});
+const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:'gris',archive:'',paye:''});
 console.assert(imeiOk('490154203237518')&&!imeiOk('490154203237519'),'luhn');
 
 // Data lives in this browser's localStorage for this site; "Sauvegarder" writes a JSON copy the user keeps.
@@ -221,7 +223,7 @@ const api={
  save:r=>localStorage.setItem(KEY,JSON.stringify(r))
 };
 const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(o.statut==='Information')o.statut='Information manquante';if(!ST.includes(o.statut))o.statut='Reçu';if(!HEX[o.couleur])o.couleur='';o.archive=o.archive?'1':'';return o};
+const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(o.statut==='Information')o.statut='Information manquante';if(!ST.includes(o.statut))o.statut='Reçu';if(!HEX[o.couleur])o.couleur='';o.archive=o.archive==='h'?'h':o.archive?'1':'';return o};
 const alertMsg=m=>{$('alert').textContent=m;$('alert').hidden=!m};
 navigator.storage?.persist?.().catch(()=>{});
 
@@ -240,8 +242,9 @@ addEventListener('beforeunload',()=>{if(pending)save()});
 function push(snap){undo.push(snap??JSON.stringify(rows));if(undo.length>60)undo.shift();$('undo').disabled=false}
 function doUndo(){if(!undo.length)return;rows=JSON.parse(undo.pop());$('undo').disabled=!undo.length;save();render()}
 
-const inView=r=>(view==='archives')===!!r.archive;
-const actions=r=>{const n=esc((r.prenom+' '+r.nom).trim()||'ce client');return view==='archives'?`<button class="txt" data-reuse title="Nouvelle prise en charge avec ses coordonnées">Reprendre</button><button data-unarch aria-label="Désarchiver ${n}" title="Remettre dans les clients en cours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg></button>`:`<button data-arch aria-label="Archiver ${n}" title="Archiver (client régulier)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>`};
+const isPaid=r=>!!(r.paye||r.statut==='Cde payée');
+const inView=r=>view==='payes'?isPaid(r):view==='archives'?r.archive==='1':!r.archive;
+const actions=r=>{const n=esc((r.prenom+' '+r.nom).trim()||'ce client');return view==='payes'?'':view==='archives'?`<button class="txt" data-reuse title="Nouvelle prise en charge avec ses coordonnées">Reprendre</button><button data-unarch aria-label="Désarchiver ${n}" title="Remettre dans les clients en cours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg></button>`:`<button data-arch aria-label="Archiver ${n}" title="Archiver (client régulier)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>`};
 function visible(){
  const n=q.toLowerCase(),nd=q.replace(/\D/g,'');
  return rows.filter(r=>inView(r)&&(filt==='Tous'||r.statut===filt)&&(!n||COLS.some(([k])=>String(r[k]).toLowerCase().includes(n))||(nd.length>2&&(r.tel.replace(/\D/g,'').includes(nd)||r.imei.includes(nd)))))
@@ -250,7 +253,6 @@ function visible(){
 
 function cell(r,[k,l,c]){
  const v=r[k]??'';
- if(k==='montant'&&r.statut!=='Cde payée')return `<td data-l="${l}"></td>`;
  let f;
  if(k==='statut')f=`<select data-k="statut" class="st s${SC[v]}" style="--sc:${HEX[AUTO[v]]}" aria-label="${l}">${ST.map(s=>`<option${s===v?' selected':''}>${s}</option>`).join('')}</select>`;
  else if(k==='date')f=`<input type="date" data-k="date" value="${esc(v)}" aria-label="${l}">`;
@@ -266,18 +268,19 @@ function render(){
  const v=visible();
  $('head').innerHTML=`<th class="c"${sort.k==='couleur'?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="couleur" aria-label="Trier par couleur" title="Trier par couleur">●${sort.k==='couleur'?(sort.dir>0?' ↑':' ↓'):''}</button></th>`+COLS.map(([k,l])=>`<th style="width:${W[k]}"${sort.k===k?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="${k}">${l}${sort.k===k?(sort.dir>0?' ↑':' ↓'):''}</button></th>`).join('')+'<th aria-label="Supprimer"></th>';
  $('body').innerHTML=v.length?v.map((r,i)=>`<tr data-id="${esc(r.id)}"${HEX[r.couleur]?` class="tint" style="--rc:${HEX[r.couleur]}"`:''}><td class="n"><button class="cb" data-color style="--c:${HEX[r.couleur]||'transparent'}" aria-label="Couleur : ${esc(r.couleur||'aucune')}" title="Choisir une couleur"></button></td>${COLS.map(c=>cell(r,c)).join('')}<td class="x">${actions(r)}<button data-del aria-label="Supprimer ${esc(r.prenom+' '+r.nom)}">×</button></td></tr>`).join('')
-  :`<tr class="empty"><td colspan="${COLS.length+2}">${view==='archives'?(rows.some(inView)?'Aucun client archivé ne correspond.':'Aucun client archivé. Archive un client régulier avec le bouton à côté de la croix.'):rows.some(inView)?'Aucun client ne correspond.':'Aucun client. Clique sur « Nouveau client » pour commencer.'}</td></tr>`;
+  :`<tr class="empty"><td colspan="${COLS.length+2}">${view==='payes'?'Aucun téléphone payé pour l\'instant.':view==='archives'?(rows.some(inView)?'Aucun client archivé ne correspond.':'Aucun client archivé. Archive un client régulier avec le bouton à côté de la croix.'):rows.some(inView)?'Aucun client ne correspond.':'Aucun client. Clique sur « Nouveau client » pour commencer.'}</td></tr>`;
  counts();
 }
 
 function counts(){
- const L=rows.filter(inView),nA=rows.filter(r=>r.archive).length;
- const P=L.filter(r=>r.statut==='Cde payée'),tot=P.reduce((a,r)=>a+num(r.montant),0);
- $('tot').innerHTML=`<span>Cde payée : <b>${P.length}</b> téléphone${P.length>1?'s':''}</span><span>Montant total : <b>${eur(tot)}</b></span>`;
- $('arcBtn').textContent=view==='archives'?'← Clients en cours':`Archives (${nA})`;document.querySelector('h1').textContent=view==='archives'?'Clients archivés':'Fichier clients';
+ const L=rows.filter(inView),nA=rows.filter(r=>r.archive==='1').length;
+ const P=view==='payes'?L:L.filter(r=>r.statut==='Cde payée'),tot=P.reduce((a,r)=>a+num(r.montant),0);
+ $('tot').innerHTML=`<button class="lnk" id="payBtn" title="Voir tous les téléphones payés">${view==='payes'?'Téléphones payés':'Cde payée'} : <b>${P.length}</b> téléphone${P.length>1?'s':''}${view==='payes'?'':' · voir tout'}</button><span>Montant total : <b>${eur(tot)}</b></span>`;
+ $('arcBtn').textContent=view==='actifs'?`Archives (${nA})`:'← Clients en cours';document.querySelector('h1').textContent=view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients';
  const c=Object.fromEntries(ST.map(s=>[s,0]));L.forEach(r=>c[r.statut]=(c[r.statut]||0)+1);
  $('segs').innerHTML=['Tous',...ST].map(s=>`<button data-f="${s}" aria-pressed="${s===filt}">${s}<span>${s==='Tous'?L.length:c[s]}</span></button>`).join('');
  const enCours=L.length-c['Information manquante']-c['Annulé'];
+ if(view==='payes'){$('sum').innerHTML=`<b>${L.length}</b> téléphone${L.length>1?'s':''} payé${L.length>1?'s':''} · total <b>${eur(tot)}</b>`;return}
  if(view==='archives'){$('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} archivé${L.length>1?'s':''} · clique sur « Reprendre » pour une nouvelle prise en charge`;return}
  $('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} · <b>${enCours}</b> appareil${enCours>1?'s':''} en atelier · <b>${c['Prêt']}</b> prêt${c['Prêt']>1?'s':''} à rendre`;
 }
@@ -297,7 +300,7 @@ body.addEventListener('click',e=>{
  const b=e.target.closest('[data-arch],[data-unarch],[data-reuse]');if(!b)return;
  const r=rows.find(x=>x.id===b.closest('tr').dataset.id);if(!r)return;
  const name=(r.prenom+' '+r.nom).trim()||'Client';
- if(b.hasAttribute('data-reuse')){push();Object.assign(r,{archive:'',modele:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
+ if(b.hasAttribute('data-reuse')){push();if(isPaid(r))rows.push({...r,id:uid(),archive:'h',paye:r.paye||r.date});Object.assign(r,{archive:'',modele:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:'',paye:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
  push();r.archive=b.hasAttribute('data-arch')?'1':'';save();render();
  toast(`${name} ${r.archive?'archivé':'remis dans les clients en cours'}`,doUndo);
 });
@@ -308,7 +311,7 @@ body.addEventListener('change',e=>{
  const r=rows.find(x=>x.id===t.closest('tr').dataset.id);
  if(k==='tel'){r.tel=fmtTel(t.value);t.value=r.tel}
  if(k==='imei'){const bad=r.imei&&!imeiOk(r.imei);t.classList.toggle('bad',!!bad);t.title=bad?'IMEI invalide : 15 chiffres attendus, contrôle Luhn':''}
- if(k==='statut'){t.className='st s'+SC[t.value];t.style.setProperty('--sc',HEX[AUTO[t.value]]);const was=r.statut;r.statut=t.value;r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts();if(was==='Cde payée'||r.statut==='Cde payée'){save();render();if(r.statut==='Cde payée')document.querySelector(`tr[data-id="${r.id}"] [data-k=montant]`)?.focus()}}
+ if(k==='statut'){t.className='st s'+SC[t.value];t.style.setProperty('--sc',HEX[AUTO[t.value]]);r.statut=t.value;if(r.statut==='Cde payée'){if(!r.paye)r.paye=dayStr()}else if(['Reçu','Diagnostic','En réparation','Commande en attente','Annulé'].includes(r.statut))r.paye='';r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts();if(r.statut==='Cde payée')tr.querySelector('[data-k=montant]')?.focus()}
  if(before&&before!==JSON.stringify(rows))push(before);before=JSON.stringify(rows);save();
 });
 body.addEventListener('keydown',e=>{
@@ -329,7 +332,8 @@ $('head').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');i
 $('segs').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filt=b.dataset.f;render()}});
 $('q').addEventListener('input',e=>{q=e.target.value.trim();render()});
 $('add').addEventListener('click',()=>addRow());
-$('arcBtn').addEventListener('click',()=>{view=view==='archives'?'actifs':'archives';filt='Tous';render()});
+$('arcBtn').addEventListener('click',()=>{view=view==='actifs'?'archives':'actifs';filt='Tous';render()});
+$('tot').addEventListener('click',e=>{if(!e.target.closest('#payBtn'))return;view=view==='payes'?'actifs':'payes';filt='Tous';render();scrollTo(0,0)});
 $('undo').addEventListener('click',doUndo);
 $('csv').addEventListener('click',()=>{
  // Phone/IMEI as ="..." so Excel keeps them as text; other cells starting with = + - @ are neutralised (formula injection).
@@ -339,7 +343,7 @@ $('csv').addEventListener('click',()=>{
 });
 $('pdf').addEventListener('click',()=>{
  const v=visible(),fd=d=>d?d.split('-').reverse().join('/'):'';
- $('printout').innerHTML=`<h2>${view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')}</h2><table><thead><tr><th></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr style="--rc:${HEX[r.couleur]||'#ffffff'}"><td><i></i></td>${COLS.map(([k])=>`<td>${esc(k==='date'?fd(r[k]):k==='montant'&&r.statut!=='Cde payée'?'':r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>${esc($('tot').textContent)}</p>`;
+ $('printout').innerHTML=`<h2>${view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')}</h2><table><thead><tr><th></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr style="--rc:${HEX[r.couleur]||'#ffffff'}"><td><i></i></td>${COLS.map(([k])=>`<td>${esc(k==='date'?fd(r[k]):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>${esc($('tot').textContent)}</p>`;
  try{print()}catch(e){toast("Impression impossible dans ce navigateur")}
 });
 $('bk').addEventListener('click',()=>{dl(`fichier-clients-sauvegarde-${dayStr()}.json`,JSON.stringify(rows,null,1),'application/json');toast('Sauvegarde téléchargée')});
@@ -381,7 +385,7 @@ document.addEventListener('keydown',e=>{
 
 // ---- Synchro Supabase : une liste partagée entre les comptes autorisés (table public.autorises) ----
 const SB_URL='https://laijahwznaceehycoiag.supabase.co',SB_KEY='sb_publishable_j95FNfk-LTc-Djz-3Z9hQg_073VDvjt';
-const F=['id',...COLS.map(c=>c[0]),'couleur','archive'];
+const F=['id',...COLS.map(c=>c[0]),'couleur','archive','paye'];
 const pick=r=>Object.fromEntries(F.map(k=>[k,String(r[k]??'')]));
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
