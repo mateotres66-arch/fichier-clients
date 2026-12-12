@@ -47,7 +47,7 @@ h1{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.08),0 2px 8px rgb(0 0 0/.05)}
 main{flex:1;padding:0 max(3vw,16px) 12px;display:flex;flex-direction:column;min-height:0}
 .wrap{flex:1;overflow:auto;border:1px solid var(--line);border-radius:14px;min-height:300px}
-table{border-collapse:separate;border-spacing:0;width:100%;min-width:1460px}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:1580px}
 th{position:sticky;top:0;z-index:1;background:var(--tile);text-align:left;font-weight:600;font-size:13px;color:var(--mut);padding:0;border-bottom:1px solid var(--line)}
 th button{all:unset;display:flex;gap:6px;align-items:center;padding:11px 10px;cursor:pointer;width:100%;box-sizing:border-box}
 th button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
@@ -90,6 +90,8 @@ td.x button svg{width:18px;height:18px;vertical-align:middle}
 td.x button.txt{width:auto;padding:0 10px;margin-right:4px;font-size:14px;font-weight:500;color:var(--ink);background:var(--tile)}
 td.x button{width:36px;height:36px;border:0;background:none;border-radius:9px;cursor:pointer;color:var(--mut);font-size:20px;line-height:1}
 td.x button:hover{background:var(--tile2);color:var(--ink)}
+.tot{padding:12px 4px 0;display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px}
+.tot b{font-variant-numeric:tabular-nums}
 .empty td{padding:40px;text-align:center;color:var(--mut)}
 footer{padding:4px max(3vw,16px) 16px;color:var(--mut);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between}
 kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--tile)}
@@ -124,6 +126,21 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 .inst input{height:48px;width:100%;border:1px solid var(--line);background:var(--tile);border-radius:12px;padding:0 14px;font-size:16px}
 .inst .btn.big{width:100%}
 #sync{color:var(--mut)}
+#printout{display:none}
+@media print{
+@page{size:A4 landscape;margin:10mm}
+html,body{height:auto;background:#fff;color:#111;display:block}
+body>*:not(#printout){display:none!important}
+#printout{display:block;font:10pt/1.35 "Segoe UI",system-ui,sans-serif}
+#printout h2{font-size:15pt;margin:0 0 8px}
+#printout table{border-collapse:collapse;width:100%;min-width:0;font-size:9pt}
+#printout th,#printout td{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}
+#printout th{background:#f2f2f2;position:static;color:#111}
+#printout td{background:color-mix(in srgb,var(--rc) 18%,#fff)}
+#printout i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--rc)}
+#printout p{margin:10px 0 0;font-size:11pt}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head>
 <body>
@@ -136,6 +153,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
   <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Nom, numéro, IMEI…" aria-label="Rechercher un client"></label>
   <button class="btn" id="undo" disabled>Annuler</button>
   <button class="btn" id="csv">Exporter Excel</button>
+  <button class="btn" id="pdf">Exporter PDF</button>
   <button class="btn" id="arcBtn">Archives</button>
   <button class="btn" id="legBtn" aria-expanded="false" aria-controls="leg">Légende</button>
   <button class="btn pri" id="add">+ Nouveau client</button>
@@ -143,10 +161,11 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 </header>
 <div class="alert" id="alert" role="alert" hidden></div>
 <nav class="segs" aria-label="Filtrer par suivi"><div class="seg" id="segs"></div></nav>
-<main><div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div></main>
+<main><div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div><div class="tot" id="tot"></div></main>
 <footer><span>Enregistré automatiquement sur ce PC. Pense à faire une sauvegarde de temps en temps.<button class="lnk" id="bk">Sauvegarder</button><button class="lnk" id="rs">Restaurer</button><button class="lnk" id="logout" hidden>Déconnexion</button><input type="file" id="rsf" accept=".json,application/json" hidden></span><span><kbd>Entrée</kbd> ligne suivante · <kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau client</span></footer>
 <div class="leg" id="leg" hidden role="dialog" aria-label="Légende des couleurs"></div>
 <div class="pal" id="pal" hidden role="menu" aria-label="Choisir une couleur"></div>
+<div id="printout"></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tbtn">Annuler</button></div>
 <div class="inst" id="auth" hidden>
  <form class="card" id="authForm">
@@ -174,15 +193,17 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 <script>
 {
 const KEY='clients-tel-v1';
-const ST=['Reçu','Diagnostic','En réparation','Commande en attente','Cde payée','Prêt','Information manquante'];
-const SC={'Reçu':0,'Diagnostic':1,'En réparation':2,'Commande en attente':1,'Cde payée':2,'Prêt':3,'Information manquante':5};
+const ST=['Reçu','Diagnostic','En réparation','Commande en attente','Cde payée','Prêt','Information manquante','Annulé'];
+const SC={'Reçu':0,'Diagnostic':1,'En réparation':2,'Commande en attente':1,'Cde payée':2,'Prêt':3,'Information manquante':5,'Annulé':4};
 // Colour set automatically when the tracking status changes (still editable with the dot).
-const AUTO={'Reçu':'gris','Diagnostic':'bleu','En réparation':'rouge','Commande en attente':'orange','Cde payée':'vert','Prêt':'jaune','Information manquante':'violet'};
-const COLORS=[['rouge','#e5484d'],['orange','#e8590c'],['jaune','#f2d024'],['vert','#30a46c'],['bleu','#3e63dd'],['violet','#8e4ec6'],['gris','#8b8d98']];
+const AUTO={'Reçu':'gris','Diagnostic':'bleu','En réparation':'rose','Commande en attente':'orange','Cde payée':'vert','Prêt':'jaune','Information manquante':'violet','Annulé':'rouge'};
+const COLORS=[['rouge','#e5484d'],['rose','#d6409f'],['orange','#e8590c'],['jaune','#f2d024'],['vert','#30a46c'],['bleu','#3e63dd'],['violet','#8e4ec6'],['gris','#8b8d98']];
 const HEX=Object.fromEntries(COLORS);
+const num=v=>parseFloat(String(v??'').replace(/\s/g,'').replace(',','.').replace(/[^\d.-]/g,''))||0;
+const eur=x=>x.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const crank=c=>{const i=COLORS.findIndex(x=>x[0]===c);return i<0?99:i};
-const COLS=[['nom','Nom',''],['prenom','Prénom',''],['tel','Téléphone','mono'],['adresse','Adresse','w'],['modele','Appareil',''],['imei','IMEI','mono'],['statut','Suivi',''],['date','Entrée',''],['notes','Notes','w']];
-const W={nom:'120px',prenom:'110px',tel:'140px',adresse:'220px',modele:'140px',imei:'160px',statut:'140px',date:'140px',notes:'220px'};
+const COLS=[['nom','Nom',''],['prenom','Prénom',''],['tel','Téléphone','mono'],['adresse','Adresse','w'],['modele','Appareil',''],['imei','IMEI','mono'],['statut','Suivi',''],['montant','Montant','mono'],['date','Entrée',''],['notes','Notes','w']];
+const W={nom:'120px',prenom:'110px',tel:'140px',adresse:'220px',modele:'140px',imei:'160px',statut:'150px',montant:'110px',date:'140px',notes:'220px'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -224,17 +245,18 @@ const actions=r=>{const n=esc((r.prenom+' '+r.nom).trim()||'ce client');return v
 function visible(){
  const n=q.toLowerCase(),nd=q.replace(/\D/g,'');
  return rows.filter(r=>inView(r)&&(filt==='Tous'||r.statut===filt)&&(!n||COLS.some(([k])=>String(r[k]).toLowerCase().includes(n))||(nd.length>2&&(r.tel.replace(/\D/g,'').includes(nd)||r.imei.includes(nd)))))
-  .sort((a,b)=>{const k=sort.k,rk=r=>k==='statut'?ST.indexOf(r[k]):k==='couleur'?crank(r[k]):String(r[k]).toLowerCase(),x=rk(a),y=rk(b);return (x>y?1:x<y?-1:0)*sort.dir});
+  .sort((a,b)=>{const k=sort.k,rk=r=>k==='statut'?ST.indexOf(r[k]):k==='montant'?num(r[k]):k==='couleur'?crank(r[k]):String(r[k]).toLowerCase(),x=rk(a),y=rk(b);return (x>y?1:x<y?-1:0)*sort.dir});
 }
 
 function cell(r,[k,l,c]){
  const v=r[k]??'';
+ if(k==='montant'&&r.statut!=='Cde payée')return `<td data-l="${l}"></td>`;
  let f;
  if(k==='statut')f=`<select data-k="statut" class="st s${SC[v]}" style="--sc:${HEX[AUTO[v]]}" aria-label="${l}">${ST.map(s=>`<option${s===v?' selected':''}>${s}</option>`).join('')}</select>`;
  else if(k==='date')f=`<input type="date" data-k="date" value="${esc(v)}" aria-label="${l}">`;
  else{
   const bad=k==='imei'&&v&&!imeiOk(v);
-  const im=k==='tel'?' inputmode="tel"':k==='imei'?' inputmode="numeric" maxlength="15"':'';
+  const im=k==='montant'?' inputmode="decimal" placeholder="€"':k==='tel'?' inputmode="tel"':k==='imei'?' inputmode="numeric" maxlength="15"':'';
   f=`<input data-k="${k}" class="${c}${bad?' bad':''}" value="${esc(v)}"${im} aria-label="${l}"${bad?' title="IMEI invalide : 15 chiffres attendus, contrôle Luhn"':''} autocomplete="off" spellcheck="false">`;
  }
  return `<td data-l="${l}" class="${c==='w'?'w':''}">${f}</td>`;
@@ -250,10 +272,12 @@ function render(){
 
 function counts(){
  const L=rows.filter(inView),nA=rows.filter(r=>r.archive).length;
+ const P=L.filter(r=>r.statut==='Cde payée'),tot=P.reduce((a,r)=>a+num(r.montant),0);
+ $('tot').innerHTML=`<span>Cde payée : <b>${P.length}</b> téléphone${P.length>1?'s':''}</span><span>Montant total : <b>${eur(tot)}</b></span>`;
  $('arcBtn').textContent=view==='archives'?'← Clients en cours':`Archives (${nA})`;document.querySelector('h1').textContent=view==='archives'?'Clients archivés':'Fichier clients';
  const c=Object.fromEntries(ST.map(s=>[s,0]));L.forEach(r=>c[r.statut]=(c[r.statut]||0)+1);
  $('segs').innerHTML=['Tous',...ST].map(s=>`<button data-f="${s}" aria-pressed="${s===filt}">${s}<span>${s==='Tous'?L.length:c[s]}</span></button>`).join('');
- const enCours=L.length-c['Information manquante'];
+ const enCours=L.length-c['Information manquante']-c['Annulé'];
  if(view==='archives'){$('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} archivé${L.length>1?'s':''} · clique sur « Reprendre » pour une nouvelle prise en charge`;return}
  $('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} · <b>${enCours}</b> appareil${enCours>1?'s':''} en atelier · <b>${c['Prêt']}</b> prêt${c['Prêt']>1?'s':''} à rendre`;
 }
@@ -273,18 +297,18 @@ body.addEventListener('click',e=>{
  const b=e.target.closest('[data-arch],[data-unarch],[data-reuse]');if(!b)return;
  const r=rows.find(x=>x.id===b.closest('tr').dataset.id);if(!r)return;
  const name=(r.prenom+' '+r.nom).trim()||'Client';
- if(b.hasAttribute('data-reuse')){addRow('modele',{nom:r.nom,prenom:r.prenom,tel:r.tel,adresse:r.adresse});toast(`Nouvelle prise en charge pour ${name}`);return}
+ if(b.hasAttribute('data-reuse')){push();Object.assign(r,{archive:'',modele:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
  push();r.archive=b.hasAttribute('data-arch')?'1':'';save();render();
  toast(`${name} ${r.archive?'archivé':'remis dans les clients en cours'}`,doUndo);
 });
 body.addEventListener('focusin',e=>{if(e.target.dataset.k)before=JSON.stringify(rows)});
-body.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const r=rows.find(x=>x.id===e.target.closest('tr').dataset.id);r[k]=k==='imei'?e.target.value.replace(/\D/g,'').slice(0,15):e.target.value;if(k==='imei')e.target.value=r[k];saveSoon()});
+body.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const r=rows.find(x=>x.id===e.target.closest('tr').dataset.id);r[k]=k==='imei'?e.target.value.replace(/\D/g,'').slice(0,15):e.target.value;if(k==='imei')e.target.value=r[k];saveSoon();if(k==='montant')counts()});
 body.addEventListener('change',e=>{
  const t=e.target,k=t.dataset.k;if(!k)return;
  const r=rows.find(x=>x.id===t.closest('tr').dataset.id);
  if(k==='tel'){r.tel=fmtTel(t.value);t.value=r.tel}
  if(k==='imei'){const bad=r.imei&&!imeiOk(r.imei);t.classList.toggle('bad',!!bad);t.title=bad?'IMEI invalide : 15 chiffres attendus, contrôle Luhn':''}
- if(k==='statut'){t.className='st s'+SC[t.value];t.style.setProperty('--sc',HEX[AUTO[t.value]]);r.statut=t.value;r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts()}
+ if(k==='statut'){t.className='st s'+SC[t.value];t.style.setProperty('--sc',HEX[AUTO[t.value]]);const was=r.statut;r.statut=t.value;r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts();if(was==='Cde payée'||r.statut==='Cde payée'){save();render();if(r.statut==='Cde payée')document.querySelector(`tr[data-id="${r.id}"] [data-k=montant]`)?.focus()}}
  if(before&&before!==JSON.stringify(rows))push(before);before=JSON.stringify(rows);save();
 });
 body.addEventListener('keydown',e=>{
@@ -313,11 +337,16 @@ $('csv').addEventListener('click',()=>{
  const txt='﻿'+[[...COLS.map(x=>x[1]),'Couleur'].join(';'),...rows.map(r=>[...COLS.map(([k])=>c(k,r[k])),c('couleur',r.couleur)].join(';'))].join('\r\n');
  dl(`clients-${dayStr()}.csv`,txt,'text/csv;charset=utf-8');toast(`${rows.length} clients exportés`);
 });
+$('pdf').addEventListener('click',()=>{
+ const v=visible(),fd=d=>d?d.split('-').reverse().join('/'):'';
+ $('printout').innerHTML=`<h2>${view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')}</h2><table><thead><tr><th></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr style="--rc:${HEX[r.couleur]||'#ffffff'}"><td><i></i></td>${COLS.map(([k])=>`<td>${esc(k==='date'?fd(r[k]):k==='montant'&&r.statut!=='Cde payée'?'':r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>${esc($('tot').textContent)}</p>`;
+ try{print()}catch(e){toast("Impression impossible dans ce navigateur")}
+});
 $('bk').addEventListener('click',()=>{dl(`fichier-clients-sauvegarde-${dayStr()}.json`,JSON.stringify(rows,null,1),'application/json');toast('Sauvegarde téléchargée')});
 $('rs').addEventListener('click',()=>$('rsf').click());
 $('rsf').addEventListener('change',async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const d=JSON.parse(await f.text());if(!Array.isArray(d))throw 0;push();rows=d.filter(r=>r&&typeof r==='object').map(norm);locked=false;alertMsg('');save();render();toast(`${rows.length} clients restaurés`,doUndo)}
+ try{const d=JSON.parse(await f.text());if(!Array.isArray(d))throw 0;push();const m=new Map(rows.map(r=>[r.id,r]));d.filter(r=>r&&typeof r==='object').map(norm).forEach(r=>m.set(r.id,r));rows=[...m.values()];locked=false;alertMsg('');save();render();toast(`${rows.length} clients restaurés`,doUndo)}
  catch(err){toast("Ce fichier n'est pas une sauvegarde valide")}
 });
 // Colour tag: dot button in the first column opens a small palette.
@@ -360,11 +389,14 @@ let base=lsGet('clients-base')||{},sb=null,user=null,busy=false,again=false,push
 const syncState=t=>{$('sync').textContent=t?' · '+t:''};
 const changed=r=>JSON.stringify(pick(r))!==base[r.id];
 // Server row s: applied unless we have an unsent local edit on that client (ours is sent next and wins).
+let touched=false;
+// Undo snapshots taken before a remote change would wipe it (and the upload would delete it everywhere): drop them.
+const dropUndo=()=>{if(!touched)return;touched=false;undo.length=0;$('undo').disabled=true;before=null};
 function applyRemote(s){
  const i=rows.findIndex(r=>r.id===s.id);
  if(i>=0&&changed(rows[i]))return false;
- if(s.supprime){if(i>=0)rows.splice(i,1);delete base[s.id]}
- else{const n=norm(s);if(i>=0)rows[i]=n;else rows.push(n);base[s.id]=JSON.stringify(pick(n))}
+ if(s.supprime){if(i>=0){rows.splice(i,1);touched=true}delete base[s.id]}
+ else{const n=norm(s);if(i<0||JSON.stringify(pick(rows[i]))!==JSON.stringify(pick(n)))touched=true;if(i>=0)rows[i]=n;else rows.push(n);base[s.id]=JSON.stringify(pick(n))}
  return true;
 }
 const rerender=()=>{if($('body').contains(document.activeElement)){deferRender=true;counts()}else render()};
@@ -391,7 +423,7 @@ async function resync(){
   const {data:ok,error:e1}=await sb.from('autorises').select('email').limit(1);if(e1)throw e1;
   if(!ok.length){syncState('compte non autorisé');alertMsg(`Le compte ${user.email} n'est pas autorisé à partager la liste. Il faut l'ajouter dans la base (table autorises).`);return}
   const {data,error}=await sb.from('clients').select('*');if(error)throw error;
-  data.forEach(applyRemote);lsSet('clients-base',base);try{api.save(rows)}catch(e){}
+  data.forEach(applyRemote);dropUndo();lsSet('clients-base',base);try{api.save(rows)}catch(e){}
   rerender();await upload();
  }catch(e){syncState(navigator.onLine?'erreur de synchro':'hors ligne')}
 }
@@ -399,7 +431,7 @@ async function connected(u){
  if(user?.id===u.id)return;
  user=u;$('auth').hidden=true;$('logout').hidden=false;syncState('connexion…');
  sb.channel('clients').on('postgres_changes',{event:'*',schema:'public',table:'clients'},p=>{
-  if(p.new?.id&&applyRemote(p.new)){lsSet('clients-base',base);try{api.save(rows)}catch(e){}rerender()}
+  if(p.new?.id&&applyRemote(p.new)){dropUndo();lsSet('clients-base',base);try{api.save(rows)}catch(e){}rerender()}
  }).subscribe();
  await resync();
 }
