@@ -47,7 +47,7 @@ h1{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.08),0 2px 8px rgb(0 0 0/.05)}
 main{flex:1;padding:0 max(3vw,16px) 12px;display:flex;flex-direction:column;min-height:0}
 .wrap{flex:1;overflow:auto;border:1px solid var(--line);border-radius:14px;min-height:300px}
-table{border-collapse:separate;border-spacing:0;width:100%;min-width:1580px}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:1720px}
 th{position:sticky;top:0;z-index:1;background:var(--tile);text-align:left;font-weight:600;font-size:13px;color:var(--mut);padding:0;border-bottom:1px solid var(--line)}
 th button{all:unset;display:flex;gap:6px;align-items:center;padding:11px 10px;cursor:pointer;width:100%;box-sizing:border-box}
 th button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
@@ -217,8 +217,8 @@ const HEX=Object.fromEntries(COLORS);
 const num=v=>parseFloat(String(v??'').replace(/\s/g,'').replace(',','.').replace(/[^\d.-]/g,''))||0;
 const eur=x=>x.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const crank=c=>{const i=COLORS.findIndex(x=>x[0]===c);return i<0?99:i};
-const COLS=[['nom','Nom',''],['prenom','Prénom',''],['tel','Téléphone','mono'],['adresse','Adresse','w'],['modele','Appareil',''],['imei','IMEI','mono'],['statut','Suivi',''],['montant','Montant','mono'],['date','Entrée',''],['notes','Notes','w']];
-const W={nom:'120px',prenom:'110px',tel:'140px',adresse:'220px',modele:'140px',imei:'160px',statut:'150px',montant:'110px',date:'140px',notes:'220px'};
+const COLS=[['nom','Nom',''],['prenom','Prénom',''],['tel','Téléphone','mono'],['adresse','Adresse','w'],['modele','Appareil',''],['imei','IMEI','mono'],['statut','Suivi',''],['montant','Montant','mono'],['date','Entrée',''],['sortie','Sortie',''],['notes','Notes','w']];
+const W={nom:'120px',prenom:'110px',tel:'140px',adresse:'220px',modele:'140px',imei:'160px',statut:'150px',montant:'110px',date:'140px',sortie:'140px',notes:'220px'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -268,7 +268,7 @@ function cell(r,[k,l,c]){
  const v=r[k]??'';
  let f;
  if(k==='statut')f=`<select data-k="statut" class="st s${SC[v]}" style="--sc:${HEX[AUTO[v]]}" aria-label="${l}">${ST.map(s=>`<option${s===v?' selected':''}>${s}</option>`).join('')}</select>`;
- else if(k==='date')f=`<input type="date" data-k="date" value="${esc(v)}" aria-label="${l}">`;
+ else if(k==='date'||k==='sortie')f=`<input type="date" data-k="${k}" value="${esc(v)}" aria-label="${l}">`;
  else{
   const bad=k==='imei'&&v&&!imeiOk(v);
   const im=k==='montant'?' inputmode="decimal" placeholder="€"':k==='tel'?' inputmode="tel"':k==='imei'?' inputmode="numeric" maxlength="15"':'';
@@ -313,7 +313,7 @@ body.addEventListener('click',e=>{
  const b=e.target.closest('[data-arch],[data-unarch],[data-reuse]');if(!b)return;
  const r=rows.find(x=>x.id===b.closest('tr').dataset.id);if(!r)return;
  const name=(r.prenom+' '+r.nom).trim()||'Client';
- if(b.hasAttribute('data-reuse')){push();if(isPaid(r))rows.push({...r,id:uid(),archive:'h',paye:r.paye||r.date});Object.assign(r,{archive:'',modele:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:'',paye:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
+ if(b.hasAttribute('data-reuse')){push();if(isPaid(r))rows.push({...r,id:uid(),archive:'h',paye:r.paye||r.date});Object.assign(r,{archive:'',modele:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:'',paye:'',sortie:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
  push();r.archive=b.hasAttribute('data-arch')?'1':'';save();render();
  toast(`${name} ${r.archive?'archivé':'remis dans les clients en cours'}`,doUndo);
 });
@@ -324,7 +324,7 @@ body.addEventListener('change',e=>{
  const r=rows.find(x=>x.id===t.closest('tr').dataset.id);
  if(k==='tel'){r.tel=fmtTel(t.value);t.value=r.tel}
  if(k==='imei'){const bad=r.imei&&!imeiOk(r.imei);t.classList.toggle('bad',!!bad);t.title=bad?'IMEI invalide : 15 chiffres attendus, contrôle Luhn':''}
- if(k==='statut'){t.className='st s'+SC[t.value];t.style.setProperty('--sc',HEX[AUTO[t.value]]);r.statut=t.value;if(r.statut==='Cde payée'){if(!r.paye)r.paye=dayStr()}else if(['Reçu','Diagnostic','En réparation','Commande en attente','Annulé'].includes(r.statut))r.paye='';r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts();if(r.statut==='Cde payée')tr.querySelector('[data-k=montant]')?.focus()}
+ if(k==='statut'){t.className='st s'+SC[t.value];t.style.setProperty('--sc',HEX[AUTO[t.value]]);r.statut=t.value;if(r.statut==='Cde payée'){if(!r.paye)r.paye=dayStr();if(!r.sortie){r.sortie=dayStr();const so=t.closest('tr').querySelector('[data-k=sortie]');if(so)so.value=r.sortie}}else if(['Reçu','Diagnostic','En réparation','Commande en attente','Annulé'].includes(r.statut))r.paye='';r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts();if(r.statut==='Cde payée')tr.querySelector('[data-k=montant]')?.focus()}
  if(before&&before!==JSON.stringify(rows))push(before);before=JSON.stringify(rows);save();
 });
 body.addEventListener('keydown',e=>{
@@ -373,10 +373,10 @@ function xlsxBlob(list){
  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="${3+COLORS.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDEDED"/></patternFill></fill>${COLORS.map(([,h])=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${tintHex(h,.28)}"/></patternFill></fill>`).join('')}</fills><borders count="2"><border/><border><bottom style="thin"><color rgb="FFD0D0D0"/></bottom></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="${3+COLORS.length}"><xf/><xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf borderId="1" applyBorder="1"/>${COLORS.map((_,i)=>`<xf fillId="${3+i}" borderId="1" applyFill="1" applyBorder="1"/>`).join('')}</cellXfs></styleSheet>`;
  const out=[`<row r="1">${head.map((h,i)=>S(L(i)+1,h,1)).join('')}</row>`];
  list.forEach((r,j)=>{const n=j+2,ci=COLORS.findIndex(c=>c[0]===r.couleur),s=ci<0?2:3+ci;
-  out.push(`<row r="${n}">${COLS.map(([k],i)=>k==='montant'&&num(r[k])?N(L(i)+n,num(r[k]),s):S(L(i)+n,k==='date'&&r[k]?r[k].split('-').reverse().join('/'):r[k],s)).join('')}${S(L(COLS.length)+n,r.couleur,s)}</row>`)});
+  out.push(`<row r="${n}">${COLS.map(([k],i)=>k==='montant'&&num(r[k])?N(L(i)+n,num(r[k]),s):S(L(i)+n,(k==='date'||k==='sortie')&&r[k]?r[k].split('-').reverse().join('/'):r[k],s)).join('')}${S(L(COLS.length)+n,r.couleur,s)}</row>`)});
  const P=rows.filter(isPaid),m=list.length+3;
  out.push(`<row r="${m}">${S('A'+m,'Téléphones payés',1)}${N('B'+m,P.length,1)}${S('C'+m,'Total (€)',1)}${N('D'+m,P.reduce((a,r)=>a+num(r.montant),0),1)}</row>`);
- const W=[16,14,16,30,18,18,20,12,12,30,10];
+ const W=[16,14,16,30,18,18,20,12,12,12,30,10];
  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${head.map((_,i)=>`<col min="${i+1}" max="${i+1}" width="${W[i]||14}" customWidth="1"/>`).join('')}</cols><sheetData>${out.join('')}</sheetData></worksheet>`;
  const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',ct='application/vnd.openxmlformats-officedocument.spreadsheetml';
  return zipBlob([
@@ -394,7 +394,7 @@ $('csv').addEventListener('click',()=>{
 $('pdf').addEventListener('click',()=>{
  const v=visible(),fd=d=>d?d.split('-').reverse().join('/'):'';
  const P=rows.filter(isPaid),tp=P.reduce((a,r)=>a+num(r.montant),0);
- $('printout').innerHTML=`<h2>${view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')} · ${v.length} client${v.length>1?'s':''}</h2><table><thead><tr><th class="c"></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr${HEX[r.couleur]?` style="--rc:${HEX[r.couleur]}"`:''}><td class="c">${HEX[r.couleur]?`<i style="--rc:${HEX[r.couleur]}"></i>`:''}</td>${COLS.map(([k])=>`<td${k==='statut'?' class="st"':''}>${esc(k==='date'?fd(r[k]):k==='montant'&&r[k]?eur(num(r[k])):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>Téléphones payés : <b>${P.length}</b> · Total : <b>${eur(tp)}</b></p><div class="lg">${ST.map(st=>`<span><i style="--rc:${HEX[AUTO[st]]}"></i>${st}</span>`).join('')}</div>`;
+ $('printout').innerHTML=`<h2>${view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')} · ${v.length} client${v.length>1?'s':''}</h2><table><thead><tr><th class="c"></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr${HEX[r.couleur]?` style="--rc:${HEX[r.couleur]}"`:''}><td class="c">${HEX[r.couleur]?`<i style="--rc:${HEX[r.couleur]}"></i>`:''}</td>${COLS.map(([k])=>`<td${k==='statut'?' class="st"':''}>${esc(k==='date'||k==='sortie'?fd(r[k]):k==='montant'&&r[k]?eur(num(r[k])):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>Téléphones payés : <b>${P.length}</b> · Total : <b>${eur(tp)}</b></p><div class="lg">${ST.map(st=>`<span><i style="--rc:${HEX[AUTO[st]]}"></i>${st}</span>`).join('')}</div>`;
  try{print()}catch(e){toast("Impression impossible dans ce navigateur")}
 });
 $('bk').addEventListener('click',()=>{dl(`fichier-clients-sauvegarde-${dayStr()}.json`,JSON.stringify(rows,null,1),'application/json');toast('Sauvegarde téléchargée')});
