@@ -82,7 +82,9 @@ select.st{appearance:none;cursor:pointer;font-weight:500;padding:0 10px}
 .s3{background:var(--ink)!important;color:var(--bg)!important}
 .s4{color:var(--mut);text-decoration:line-through}
 .s5{color:var(--mut);font-style:italic}
-td.x{width:44px;text-align:center}
+td.x{width:1%;white-space:nowrap;text-align:right;padding:0 4px}
+td.x button svg{width:18px;height:18px;vertical-align:middle}
+td.x button.txt{width:auto;padding:0 10px;margin-right:4px;font-size:14px;font-weight:500;color:var(--ink);background:var(--tile)}
 td.x button{width:36px;height:36px;border:0;background:none;border-radius:9px;cursor:pointer;color:var(--mut);font-size:20px;line-height:1}
 td.x button:hover{background:var(--tile2);color:var(--ink)}
 .empty td{padding:40px;text-align:center;color:var(--mut)}
@@ -102,7 +104,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
  td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut);padding:6px 10px 0}
  td input,td select{height:38px;padding:4px 10px 8px;font-size:16px}
  td.w{grid-column:1/-1}
- td.n{position:absolute;top:8px;right:52px;width:auto}
+ td.n{position:absolute;top:8px;right:140px;width:auto}
  td.n::before,td.x::before{display:none}
  td.x{position:absolute;top:4px;right:4px;width:auto}
  tr:hover td{background:none}
@@ -131,6 +133,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
   <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Nom, numéro, IMEI…" aria-label="Rechercher un client"></label>
   <button class="btn" id="undo" disabled>Annuler</button>
   <button class="btn" id="csv">Exporter Excel</button>
+  <button class="btn" id="arcBtn">Archives</button>
   <button class="btn" id="legBtn" aria-expanded="false" aria-controls="leg">Légende</button>
   <button class="btn pri" id="add">+ Nouveau client</button>
  </div>
@@ -185,7 +188,7 @@ const luhn=s=>{let t=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2
 const imeiOk=v=>/^\d{15}$/.test(v)&&luhn(v.slice(0,14))===+v[14];
 const fmtTel=v=>{const d=v.replace(/\D/g,'');return d.length===10?d.replace(/(\d{2})(?=\d)/g,'$1 '):v.trim()};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:'gris'});
+const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:'gris',archive:''});
 console.assert(imeiOk('490154203237518')&&!imeiOk('490154203237519'),'luhn');
 
 // Data lives in this browser's localStorage for this site; "Sauvegarder" writes a JSON copy the user keeps.
@@ -194,11 +197,11 @@ const api={
  save:r=>localStorage.setItem(KEY,JSON.stringify(r))
 };
 const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(o.statut==='Information')o.statut='Information manquante';if(!ST.includes(o.statut))o.statut='Reçu';if(!HEX[o.couleur])o.couleur='';return o};
+const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(o.statut==='Information')o.statut='Information manquante';if(!ST.includes(o.statut))o.statut='Reçu';if(!HEX[o.couleur])o.couleur='';o.archive=o.archive?'1':'';return o};
 const alertMsg=m=>{$('alert').textContent=m;$('alert').hidden=!m};
 navigator.storage?.persist?.().catch(()=>{});
 
-let rows=[],undo=[],filt='Tous',q='',sort={k:'date',dir:-1},before=null;
+let view='actifs',rows=[],undo=[],filt='Tous',q='',sort={k:'date',dir:-1},before=null;
 let saveTimer=null,pending=false,locked=true; // locked until load succeeds: never overwrite a file we failed to read
 
 function save(){
@@ -213,9 +216,11 @@ addEventListener('beforeunload',()=>{if(pending)save()});
 function push(snap){undo.push(snap??JSON.stringify(rows));if(undo.length>60)undo.shift();$('undo').disabled=false}
 function doUndo(){if(!undo.length)return;rows=JSON.parse(undo.pop());$('undo').disabled=!undo.length;save();render()}
 
+const inView=r=>(view==='archives')===!!r.archive;
+const actions=r=>{const n=esc((r.prenom+' '+r.nom).trim()||'ce client');return view==='archives'?`<button class="txt" data-reuse title="Nouvelle prise en charge avec ses coordonnées">Reprendre</button><button data-unarch aria-label="Désarchiver ${n}" title="Remettre dans les clients en cours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg></button>`:`<button data-arch aria-label="Archiver ${n}" title="Archiver (client régulier)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>`};
 function visible(){
  const n=q.toLowerCase(),nd=q.replace(/\D/g,'');
- return rows.filter(r=>(filt==='Tous'||r.statut===filt)&&(!n||COLS.some(([k])=>String(r[k]).toLowerCase().includes(n))||(nd.length>2&&(r.tel.replace(/\D/g,'').includes(nd)||r.imei.includes(nd)))))
+ return rows.filter(r=>inView(r)&&(filt==='Tous'||r.statut===filt)&&(!n||COLS.some(([k])=>String(r[k]).toLowerCase().includes(n))||(nd.length>2&&(r.tel.replace(/\D/g,'').includes(nd)||r.imei.includes(nd)))))
   .sort((a,b)=>{const k=sort.k,rk=r=>k==='statut'?ST.indexOf(r[k]):k==='couleur'?crank(r[k]):String(r[k]).toLowerCase(),x=rk(a),y=rk(b);return (x>y?1:x<y?-1:0)*sort.dir});
 }
 
@@ -235,20 +240,23 @@ function cell(r,[k,l,c]){
 function render(){
  const v=visible();
  $('head').innerHTML=`<th class="c"${sort.k==='couleur'?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="couleur" aria-label="Trier par couleur" title="Trier par couleur">●${sort.k==='couleur'?(sort.dir>0?' ↑':' ↓'):''}</button></th>`+COLS.map(([k,l])=>`<th style="width:${W[k]}"${sort.k===k?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="${k}">${l}${sort.k===k?(sort.dir>0?' ↑':' ↓'):''}</button></th>`).join('')+'<th aria-label="Supprimer"></th>';
- $('body').innerHTML=v.length?v.map((r,i)=>`<tr data-id="${esc(r.id)}"${HEX[r.couleur]?` class="tint" style="--rc:${HEX[r.couleur]}"`:''}><td class="n"><button class="cb" data-color style="--c:${HEX[r.couleur]||'transparent'}" aria-label="Couleur : ${esc(r.couleur||'aucune')}" title="Choisir une couleur"></button></td>${COLS.map(c=>cell(r,c)).join('')}<td class="x"><button data-del aria-label="Supprimer ${esc(r.prenom+' '+r.nom)}">×</button></td></tr>`).join('')
-  :`<tr class="empty"><td colspan="${COLS.length+2}">${rows.length?'Aucun client ne correspond.':'Aucun client. Clique sur « Nouveau client » pour commencer.'}</td></tr>`;
+ $('body').innerHTML=v.length?v.map((r,i)=>`<tr data-id="${esc(r.id)}"${HEX[r.couleur]?` class="tint" style="--rc:${HEX[r.couleur]}"`:''}><td class="n"><button class="cb" data-color style="--c:${HEX[r.couleur]||'transparent'}" aria-label="Couleur : ${esc(r.couleur||'aucune')}" title="Choisir une couleur"></button></td>${COLS.map(c=>cell(r,c)).join('')}<td class="x">${actions(r)}<button data-del aria-label="Supprimer ${esc(r.prenom+' '+r.nom)}">×</button></td></tr>`).join('')
+  :`<tr class="empty"><td colspan="${COLS.length+2}">${view==='archives'?(rows.some(inView)?'Aucun client archivé ne correspond.':'Aucun client archivé. Archive un client régulier avec le bouton à côté de la croix.'):rows.some(inView)?'Aucun client ne correspond.':'Aucun client. Clique sur « Nouveau client » pour commencer.'}</td></tr>`;
  counts();
 }
 
 function counts(){
- const c=Object.fromEntries(ST.map(s=>[s,0]));rows.forEach(r=>c[r.statut]=(c[r.statut]||0)+1);
- $('segs').innerHTML=['Tous',...ST].map(s=>`<button data-f="${s}" aria-pressed="${s===filt}">${s}<span>${s==='Tous'?rows.length:c[s]}</span></button>`).join('');
- const enCours=rows.length-c['Information manquante'];
- $('sum').innerHTML=`<b>${rows.length}</b> client${rows.length>1?'s':''} · <b>${enCours}</b> appareil${enCours>1?'s':''} en atelier · <b>${c['Prêt']}</b> prêt${c['Prêt']>1?'s':''} à rendre`;
+ const L=rows.filter(inView),nA=rows.filter(r=>r.archive).length;
+ $('arcBtn').textContent=view==='archives'?'← Clients en cours':`Archives (${nA})`;document.querySelector('h1').textContent=view==='archives'?'Clients archivés':'Fichier clients';
+ const c=Object.fromEntries(ST.map(s=>[s,0]));L.forEach(r=>c[r.statut]=(c[r.statut]||0)+1);
+ $('segs').innerHTML=['Tous',...ST].map(s=>`<button data-f="${s}" aria-pressed="${s===filt}">${s}<span>${s==='Tous'?L.length:c[s]}</span></button>`).join('');
+ const enCours=L.length-c['Information manquante'];
+ if(view==='archives'){$('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} archivé${L.length>1?'s':''} · clique sur « Reprendre » pour une nouvelle prise en charge`;return}
+ $('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} · <b>${enCours}</b> appareil${enCours>1?'s':''} en atelier · <b>${c['Prêt']}</b> prêt${c['Prêt']>1?'s':''} à rendre`;
 }
 
-function addRow(focusKey='nom'){
- push();const r=blank();rows.push(r);
+function addRow(focusKey='nom',init){
+ push();const r={...blank(),...init};rows.push(r);view='actifs';
  if(filt!=='Tous'&&filt!=='Reçu')filt='Tous';q='';$('q').value='';
  sort={k:'date',dir:1};save();render();
  document.querySelector(`tr[data-id="${r.id}"] [data-k="${focusKey}"]`)?.focus();
@@ -258,6 +266,14 @@ let tt;
 function toast(msg,act){$('tmsg').textContent=msg;$('tbtn').style.display=act?'':'none';$('tbtn').onclick=()=>{act&&act();$('toast').classList.remove('on')};$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),4000)}
 
 const body=$('body');
+body.addEventListener('click',e=>{
+ const b=e.target.closest('[data-arch],[data-unarch],[data-reuse]');if(!b)return;
+ const r=rows.find(x=>x.id===b.closest('tr').dataset.id);if(!r)return;
+ const name=(r.prenom+' '+r.nom).trim()||'Client';
+ if(b.hasAttribute('data-reuse')){addRow('modele',{nom:r.nom,prenom:r.prenom,tel:r.tel,adresse:r.adresse});toast(`Nouvelle prise en charge pour ${name}`);return}
+ push();r.archive=b.hasAttribute('data-arch')?'1':'';save();render();
+ toast(`${name} ${r.archive?'archivé':'remis dans les clients en cours'}`,doUndo);
+});
 body.addEventListener('focusin',e=>{if(e.target.dataset.k)before=JSON.stringify(rows)});
 body.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const r=rows.find(x=>x.id===e.target.closest('tr').dataset.id);r[k]=k==='imei'?e.target.value.replace(/\D/g,'').slice(0,15):e.target.value;if(k==='imei')e.target.value=r[k];saveSoon()});
 body.addEventListener('change',e=>{
@@ -286,6 +302,7 @@ $('head').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');i
 $('segs').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filt=b.dataset.f;render()}});
 $('q').addEventListener('input',e=>{q=e.target.value.trim();render()});
 $('add').addEventListener('click',()=>addRow());
+$('arcBtn').addEventListener('click',()=>{view=view==='archives'?'actifs':'archives';filt='Tous';render()});
 $('undo').addEventListener('click',doUndo);
 $('csv').addEventListener('click',()=>{
  // Phone/IMEI as ="..." so Excel keeps them as text; other cells starting with = + - @ are neutralised (formula injection).
@@ -332,7 +349,7 @@ document.addEventListener('keydown',e=>{
 
 // ---- Synchro Supabase : une liste partagée entre les comptes autorisés (table public.autorises) ----
 const SB_URL='https://laijahwznaceehycoiag.supabase.co',SB_KEY='sb_publishable_j95FNfk-LTc-Djz-3Z9hQg_073VDvjt';
-const F=['id',...COLS.map(c=>c[0]),'couleur'];
+const F=['id',...COLS.map(c=>c[0]),'couleur','archive'];
 const pick=r=>Object.fromEntries(F.map(k=>[k,String(r[k]??'')]));
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
