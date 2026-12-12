@@ -172,7 +172,7 @@ const ST=['Reçu','Diagnostic','En réparation','Commande en attente','Cde payé
 const SC={'Reçu':0,'Diagnostic':1,'En réparation':2,'Commande en attente':1,'Cde payée':2,'Prêt':3,'Information manquante':5};
 // Colour set automatically when the tracking status changes (still editable with the dot).
 const AUTO={'Reçu':'gris','Diagnostic':'bleu','En réparation':'rouge','Commande en attente':'orange','Cde payée':'vert','Prêt':'jaune','Information manquante':'violet'};
-const COLORS=[['rouge','#e5484d'],['orange','#f5a524'],['jaune','#f2d024'],['vert','#30a46c'],['bleu','#3e63dd'],['violet','#8e4ec6'],['gris','#8b8d98']];
+const COLORS=[['rouge','#e5484d'],['orange','#e8590c'],['jaune','#f2d024'],['vert','#30a46c'],['bleu','#3e63dd'],['violet','#8e4ec6'],['gris','#8b8d98']];
 const HEX=Object.fromEntries(COLORS);
 const crank=c=>{const i=COLORS.findIndex(x=>x[0]===c);return i<0?99:i};
 const COLS=[['nom','Nom',''],['prenom','Prénom',''],['tel','Téléphone','mono'],['adresse','Adresse','w'],['modele','Appareil',''],['imei','IMEI','mono'],['statut','Suivi',''],['date','Entrée',''],['notes','Notes','w']];
