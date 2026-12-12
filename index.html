@@ -63,6 +63,10 @@ th.c{width:52px}
 th.c button{justify-content:center}
 .cb{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);background:var(--c,transparent);cursor:pointer;padding:0;vertical-align:middle}
 .cb:hover{border-color:var(--ink)}
+.leg{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px rgb(0 0 0/.15);display:grid;gap:10px;width:min(300px,calc(100vw - 16px))}
+.leg div{display:flex;gap:10px;align-items:center}
+.leg i{width:18px;height:18px;border-radius:50%;background:var(--c);flex:none}
+.leg p{margin:4px 0 0;color:var(--mut);font-size:13px}
 .pal{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;gap:6px;box-shadow:0 8px 30px rgb(0 0 0/.15)}
 .pal button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:var(--c,var(--bg));color:var(--mut);cursor:pointer;padding:0;font-size:18px;line-height:1}
 .pal button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
@@ -127,6 +131,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
   <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Nom, numéro, IMEI…" aria-label="Rechercher un client"></label>
   <button class="btn" id="undo" disabled>Annuler</button>
   <button class="btn" id="csv">Exporter Excel</button>
+  <button class="btn" id="legBtn" aria-expanded="false" aria-controls="leg">Légende</button>
   <button class="btn pri" id="add">+ Nouveau client</button>
  </div>
 </header>
@@ -134,6 +139,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 <nav class="segs" aria-label="Filtrer par suivi"><div class="seg" id="segs"></div></nav>
 <main><div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div></main>
 <footer><span>Enregistré automatiquement sur ce PC. Pense à faire une sauvegarde de temps en temps.<button class="lnk" id="bk">Sauvegarder</button><button class="lnk" id="rs">Restaurer</button><button class="lnk" id="logout" hidden>Déconnexion</button><input type="file" id="rsf" accept=".json,application/json" hidden></span><span><kbd>Entrée</kbd> ligne suivante · <kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau client</span></footer>
+<div class="leg" id="leg" hidden role="dialog" aria-label="Légende des couleurs"></div>
 <div class="pal" id="pal" hidden role="menu" aria-label="Choisir une couleur"></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tbtn">Annuler</button></div>
 <div class="inst" id="auth" hidden>
@@ -162,8 +168,10 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
 <script>
 {
 const KEY='clients-tel-v1';
-const ST=['Reçu','Diagnostic','En réparation','Commande en attente','Cde payée','Prêt','Rendu','Information'];
-const SC={'Reçu':0,'Diagnostic':1,'En réparation':2,'Commande en attente':1,'Cde payée':2,'Prêt':3,'Rendu':4,'Information':5};
+const ST=['Reçu','Diagnostic','En réparation','Commande en attente','Cde payée','Prêt','Information manquante'];
+const SC={'Reçu':0,'Diagnostic':1,'En réparation':2,'Commande en attente':1,'Cde payée':2,'Prêt':3,'Information manquante':5};
+// Colour set automatically when the tracking status changes (still editable with the dot).
+const AUTO={'Reçu':'gris','Diagnostic':'bleu','En réparation':'rouge','Commande en attente':'orange','Cde payée':'vert','Prêt':'jaune','Information manquante':'violet'};
 const COLORS=[['rouge','#e5484d'],['orange','#f5a524'],['jaune','#f2d024'],['vert','#30a46c'],['bleu','#3e63dd'],['violet','#8e4ec6'],['gris','#8b8d98']];
 const HEX=Object.fromEntries(COLORS);
 const crank=c=>{const i=COLORS.findIndex(x=>x[0]===c);return i<0?99:i};
@@ -177,7 +185,7 @@ const luhn=s=>{let t=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2
 const imeiOk=v=>/^\d{15}$/.test(v)&&luhn(v.slice(0,14))===+v[14];
 const fmtTel=v=>{const d=v.replace(/\D/g,'');return d.length===10?d.replace(/(\d{2})(?=\d)/g,'$1 '):v.trim()};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:''});
+const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:'gris'});
 console.assert(imeiOk('490154203237518')&&!imeiOk('490154203237519'),'luhn');
 
 // Data lives in this browser's localStorage for this site; "Sauvegarder" writes a JSON copy the user keeps.
@@ -186,7 +194,7 @@ const api={
  save:r=>localStorage.setItem(KEY,JSON.stringify(r))
 };
 const dl=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(!ST.includes(o.statut))o.statut='Reçu';if(!HEX[o.couleur])o.couleur='';return o};
+const norm=r=>{const b=blank(),o={...b};for(const k in b)if(r[k]!=null)o[k]=String(r[k]);if(o.statut==='Information')o.statut='Information manquante';if(!ST.includes(o.statut))o.statut='Reçu';if(!HEX[o.couleur])o.couleur='';return o};
 const alertMsg=m=>{$('alert').textContent=m;$('alert').hidden=!m};
 navigator.storage?.persist?.().catch(()=>{});
 
@@ -235,7 +243,7 @@ function render(){
 function counts(){
  const c=Object.fromEntries(ST.map(s=>[s,0]));rows.forEach(r=>c[r.statut]=(c[r.statut]||0)+1);
  $('segs').innerHTML=['Tous',...ST].map(s=>`<button data-f="${s}" aria-pressed="${s===filt}">${s}<span>${s==='Tous'?rows.length:c[s]}</span></button>`).join('');
- const enCours=rows.length-c['Rendu']-c['Information'];
+ const enCours=rows.length-c['Information manquante'];
  $('sum').innerHTML=`<b>${rows.length}</b> client${rows.length>1?'s':''} · <b>${enCours}</b> appareil${enCours>1?'s':''} en atelier · <b>${c['Prêt']}</b> prêt${c['Prêt']>1?'s':''} à rendre`;
 }
 
@@ -257,7 +265,7 @@ body.addEventListener('change',e=>{
  const r=rows.find(x=>x.id===t.closest('tr').dataset.id);
  if(k==='tel'){r.tel=fmtTel(t.value);t.value=r.tel}
  if(k==='imei'){const bad=r.imei&&!imeiOk(r.imei);t.classList.toggle('bad',!!bad);t.title=bad?'IMEI invalide : 15 chiffres attendus, contrôle Luhn':''}
- if(k==='statut'){t.className='st s'+SC[t.value];r.statut=t.value;counts()}
+ if(k==='statut'){t.className='st s'+SC[t.value];r.statut=t.value;r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts()}
  if(before&&before!==JSON.stringify(rows))push(before);before=JSON.stringify(rows);save();
 });
 body.addEventListener('keydown',e=>{
@@ -309,8 +317,12 @@ pal.addEventListener('click',e=>{
  const r=rows.find(x=>x.id===palId);pal.hidden=true;if(!r||r.couleur===b.dataset.c)return;
  push();r.couleur=b.dataset.c;save();render();
 });
-document.addEventListener('click',e=>{if(!pal.hidden&&!pal.contains(e.target)&&!e.target.closest('[data-color]'))pal.hidden=true});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')pal.hidden=true});
+const leg=$('leg'),legBtn=$('legBtn');
+leg.innerHTML=ST.map(st=>`<div><i style="--c:${HEX[AUTO[st]]}"></i>${st}</div>`).join('')+'<p>La couleur se met toute seule quand tu changes le suivi. Tu peux la modifier avec la pastille à gauche de la ligne.</p>';
+const legShow=on=>{leg.hidden=!on;legBtn.setAttribute('aria-expanded',on);if(on){const q=legBtn.getBoundingClientRect();leg.style.top=(q.bottom+6)+'px';leg.style.left=Math.max(8,Math.min(q.right-leg.offsetWidth,innerWidth-leg.offsetWidth-8))+'px'}};
+legBtn.addEventListener('click',()=>legShow(leg.hidden));
+document.addEventListener('click',e=>{if(!pal.hidden&&!pal.contains(e.target)&&!e.target.closest('[data-color]'))pal.hidden=true;if(!leg.hidden&&!leg.contains(e.target)&&e.target!==legBtn)legShow(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){pal.hidden=true;legShow(false)}});
 document.addEventListener('keydown',e=>{
  const inField=/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inField){e.preventDefault();doUndo()}
