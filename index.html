@@ -82,6 +82,8 @@ select.st{appearance:none;cursor:pointer;font-weight:500;padding:0 10px}
 .s3{background:var(--ink)!important;color:var(--bg)!important}
 .s4{color:var(--mut);text-decoration:line-through}
 .s5{color:var(--mut);font-style:italic}
+/* Suivi cell carries its status colour, a bit stronger than the row tint */
+td select.st{background:color-mix(in srgb,var(--sc) 42%,var(--bg))!important;color:var(--ink)!important;font-style:normal}
 td.x{width:1%;white-space:nowrap;text-align:right;padding:0 4px}
 td.x button svg{width:18px;height:18px;vertical-align:middle}
 td.x button.txt{width:auto;padding:0 10px;margin-right:4px;font-size:14px;font-weight:500;color:var(--ink);background:var(--tile)}
@@ -227,7 +229,7 @@ function visible(){
 function cell(r,[k,l,c]){
  const v=r[k]??'';
  let f;
- if(k==='statut')f=`<select data-k="statut" class="st s${SC[v]}" aria-label="${l}">${ST.map(s=>`<option${s===v?' selected':''}>${s}</option>`).join('')}</select>`;
+ if(k==='statut')f=`<select data-k="statut" class="st s${SC[v]}" style="--sc:${HEX[AUTO[v]]}" aria-label="${l}">${ST.map(s=>`<option${s===v?' selected':''}>${s}</option>`).join('')}</select>`;
  else if(k==='date')f=`<input type="date" data-k="date" value="${esc(v)}" aria-label="${l}">`;
  else{
   const bad=k==='imei'&&v&&!imeiOk(v);
@@ -281,7 +283,7 @@ body.addEventListener('change',e=>{
  const r=rows.find(x=>x.id===t.closest('tr').dataset.id);
  if(k==='tel'){r.tel=fmtTel(t.value);t.value=r.tel}
  if(k==='imei'){const bad=r.imei&&!imeiOk(r.imei);t.classList.toggle('bad',!!bad);t.title=bad?'IMEI invalide : 15 chiffres attendus, contrôle Luhn':''}
- if(k==='statut'){t.className='st s'+SC[t.value];r.statut=t.value;r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts()}
+ if(k==='statut'){t.className='st s'+SC[t.value];t.style.setProperty('--sc',HEX[AUTO[t.value]]);r.statut=t.value;r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts()}
  if(before&&before!==JSON.stringify(rows))push(before);before=JSON.stringify(rows);save();
 });
 body.addEventListener('keydown',e=>{
