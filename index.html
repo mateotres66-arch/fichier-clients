@@ -174,6 +174,7 @@ body>*:not(#printout){display:none!important}
   <button class="btn" id="csv">Exporter Excel</button>
   <button class="btn" id="pdf">Exporter PDF</button>
   <button class="btn" id="arcBtn">Archives</button>
+  <button class="btn" id="regBtn">Enregistré</button>
   <button class="btn" id="legBtn" aria-expanded="false" aria-controls="leg">Légende</button>
   <button class="btn pri" id="add">+ Nouveau client</button>
  </div>
@@ -231,7 +232,7 @@ const luhn=s=>{let t=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2
 const imeiOk=v=>/^\d{15}$/.test(v)&&luhn(v.slice(0,14))===+v[14];
 const fmtTel=v=>{const d=v.replace(/\D/g,'');return d.length===10?d.replace(/(\d{2})(?=\d)/g,'$1 '):v.trim()};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',email:'',modele:'',go:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:'gris',archive:'',paye:''});
+const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',email:'',modele:'',go:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:'gris',archive:'',archivele:'',paye:''});
 console.assert(imeiOk('490154203237518')&&!imeiOk('490154203237519'),'luhn');
 
 // Data lives in this browser's localStorage for this site; "Sauvegarder" writes a JSON copy the user keeps.
@@ -262,8 +263,28 @@ function doUndo(){if(!undo.length)return;rows=JSON.parse(undo.pop());$('undo').d
 const isPaid=r=>r.statut==='Cde payée';
 // A history copy ('h') that is no longer paid shows up in the archives, so it never becomes unreachable.
 const isArc=r=>r.archive==='1'||(r.archive==='h'&&!isPaid(r));
-const inView=r=>view==='payes'?isPaid(r):view==='archives'?isArc(r):!r.archive;
-const actions=r=>{const n=esc((r.prenom+' '+r.nom).trim()||'ce client');return view==='payes'?'':view==='archives'?`<button class="txt" data-reuse title="Nouvelle prise en charge avec ses coordonnées">Reprendre</button><button data-unarch aria-label="Désarchiver ${n}" title="Remettre dans les clients en cours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg></button>`:`<button data-arch aria-label="Archiver ${n}" title="Archiver (client régulier)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>`};
+// Archived for 8 days: moves to "Enregistré" (computed from the date, nothing to write). 2 months later: removed by sweep().
+const after=(day,d,m)=>{const x=new Date(day+'T12:00');x.setDate(x.getDate()+d);x.setMonth(x.getMonth()+m);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())};
+const isDay=v=>/^\d{4}-\d\d-\d\d$/.test(v||'');
+const isReg=r=>isArc(r)&&isDay(r.archivele)&&after(r.archivele,8,0)<=dayStr();
+const expired=r=>isReg(r)&&after(r.archivele,8,2)<=dayStr();
+console.assert(after('2026-12-22',8,0)==='2026-12-30'&&after('2026-12-22',8,2)==='2027-03-02','after');
+const inView=r=>view==='payes'?isPaid(r):view==='archives'?isArc(r)&&!isReg(r):view==='enregistres'?isReg(r):!r.archive;
+const TITLE={actifs:'Fichier clients',payes:'Téléphones payés',archives:'Clients archivés',enregistres:'Clients enregistrés'};
+// Only called on freshly synced rows: a PC that was off for months must not delete a client taken back elsewhere.
+// Clients archived before this date existed start counting today. Paid ones stay in the paid history so the total never drops.
+function sweep(){
+ let n=0;
+ rows=rows.filter(r=>{
+  if(!isArc(r)){if(r.archivele){r.archivele='';n++}return true}
+  if(!isDay(r.archivele)){r.archivele=dayStr();n++;return true}
+  if(!expired(r))return true;
+  n++;if(!isPaid(r))return false;
+  r.archive='h';r.archivele='';return true;
+ });
+ return n>0;
+}
+const actions=r=>{const n=esc((r.prenom+' '+r.nom).trim()||'ce client');return view==='payes'?'':view!=='actifs'?`<button class="txt" data-reuse title="Nouvelle prise en charge avec ses coordonnées">Reprendre</button><button data-unarch aria-label="Désarchiver ${n}" title="Remettre dans les clients en cours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg></button>`:`<button data-arch aria-label="Archiver ${n}" title="Archiver (client régulier)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>`};
 function visible(){
  const n=q.toLowerCase(),nd=q.replace(/\D/g,'');
  return rows.filter(r=>inView(r)&&(filt==='Tous'||r.statut===filt)&&(!n||COLS.some(([k])=>String(r[k]).toLowerCase().includes(n))||(nd.length>2&&(r.tel.replace(/\D/g,'').includes(nd)||r.imei.includes(nd)))))
@@ -287,20 +308,21 @@ function render(){
  const v=visible();
  $('head').innerHTML=`<th class="c"${sort.k==='couleur'?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="couleur" aria-label="Trier par couleur" title="Trier par couleur">●${sort.k==='couleur'?(sort.dir>0?' ↑':' ↓'):''}</button></th>`+COLS.map(([k,l])=>`<th style="width:${W[k]}"${sort.k===k?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button data-sort="${k}">${l}${sort.k===k?(sort.dir>0?' ↑':' ↓'):''}</button></th>`).join('')+'<th aria-label="Supprimer"></th>';
  $('body').innerHTML=v.length?v.map((r,i)=>`<tr data-id="${esc(r.id)}"${HEX[r.couleur]?` class="tint" style="--rc:${HEX[r.couleur]}"`:''}><td class="n"><button class="cb" data-color style="--c:${HEX[r.couleur]||'transparent'}" aria-label="Couleur : ${esc(r.couleur||'aucune')}" title="Choisir une couleur"></button></td>${COLS.map(c=>cell(r,c)).join('')}<td class="x">${actions(r)}<button data-del aria-label="Supprimer ${esc(r.prenom+' '+r.nom)}">×</button></td></tr>`).join('')
-  :`<tr class="empty"><td colspan="${COLS.length+2}">${view==='payes'?'Aucun téléphone payé pour l\'instant.':view==='archives'?(rows.some(inView)?'Aucun client archivé ne correspond.':'Aucun client archivé. Archive un client régulier avec le bouton à côté de la croix.'):rows.some(inView)?'Aucun client ne correspond.':'Aucun client. Clique sur « Nouveau client » pour commencer.'}</td></tr>`;
+  :`<tr class="empty"><td colspan="${COLS.length+2}">${view==='payes'?'Aucun téléphone payé pour l\'instant.':view==='enregistres'?(rows.some(inView)?'Aucun client enregistré ne correspond.':'Aucun client enregistré. Un client archivé arrive ici tout seul au bout de 8 jours.'):view==='archives'?(rows.some(inView)?'Aucun client archivé ne correspond.':'Aucun client archivé. Archive un client régulier avec le bouton à côté de la croix.'):rows.some(inView)?'Aucun client ne correspond.':'Aucun client. Clique sur « Nouveau client » pour commencer.'}</td></tr>`;
  counts();
 }
 
 function counts(){
- const L=rows.filter(inView),nA=rows.filter(isArc).length;
+ const L=rows.filter(inView),nR=rows.filter(isReg).length,nA=rows.filter(isArc).length-nR;
  const P=rows.filter(isPaid),tot=P.reduce((a,r)=>a+num(r.montant),0);
  $('tot').innerHTML=view==='payes'?`<button class="paybtn back" id="payBtn"><span class="pa" aria-hidden="true">←</span><span>Retour aux clients en cours</span></button><span>Total : <b>${eur(tot)}</b> pour ${P.length} téléphone${P.length>1?'s':''}</span>`:`<button class="paybtn" id="payBtn" title="Voir tous les téléphones payés"><span>Téléphones payés</span><span class="pn">${P.length}</span><span class="pt">${eur(tot)}</span><span class="pa" aria-hidden="true">→</span></button>`;
- $('arcBtn').textContent=view==='actifs'?`Archives (${nA})`:'← Clients en cours';document.querySelector('h1').textContent=view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients';
+ $('arcBtn').textContent=view==='actifs'?`Archives (${nA})`:'← Clients en cours';$('regBtn').textContent=`Enregistré (${nR})`;$('regBtn').hidden=view==='enregistres';document.querySelector('h1').textContent=TITLE[view];
  const c=Object.fromEntries(ST.map(s=>[s,0]));L.forEach(r=>c[r.statut]=(c[r.statut]||0)+1);
  $('segs').innerHTML=['Tous',...ST].filter(s=>s!=='Cde payée').map(s=>`<button data-f="${s}" aria-pressed="${s===filt}">${s}<span>${s==='Tous'?L.length:c[s]}</span></button>`).join('');
  const enCours=L.length-c['Information manquante']-c['Annulé'];
  if(view==='payes'){$('sum').innerHTML=`<b>${L.length}</b> téléphone${L.length>1?'s':''} payé${L.length>1?'s':''} · total <b>${eur(tot)}</b>`;return}
- if(view==='archives'){$('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} archivé${L.length>1?'s':''} · clique sur « Reprendre » pour une nouvelle prise en charge`;return}
+ if(view==='enregistres'){$('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} enregistré${L.length>1?'s':''} · supprimé${L.length>1?'s':''} automatiquement au bout de 2 mois`;return}
+ if(view==='archives'){$('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} archivé${L.length>1?'s':''} · passage dans « Enregistré » au bout de 8 jours`;return}
  $('sum').innerHTML=`<b>${L.length}</b> client${L.length>1?'s':''} · <b>${enCours}</b> appareil${enCours>1?'s':''} en atelier · <b>${c['Prêt']}</b> prêt${c['Prêt']>1?'s':''} à rendre`;
 }
 
@@ -319,8 +341,8 @@ body.addEventListener('click',e=>{
  const b=e.target.closest('[data-arch],[data-unarch],[data-reuse]');if(!b)return;
  const r=rows.find(x=>x.id===b.closest('tr').dataset.id);if(!r)return;
  const name=(r.prenom+' '+r.nom).trim()||'Client';
- if(b.hasAttribute('data-reuse')){push();if(isPaid(r))rows.push({...r,id:uid(),archive:'h',paye:r.paye||r.date});Object.assign(r,{archive:'',modele:'',go:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:'',paye:'',sortie:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
- push();r.archive=b.hasAttribute('data-arch')?'1':'';save();render();
+ if(b.hasAttribute('data-reuse')){push();if(isPaid(r))rows.push({...r,id:uid(),archive:'h',archivele:'',paye:r.paye||r.date});Object.assign(r,{archive:'',archivele:'',modele:'',go:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:'',paye:'',sortie:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
+ push();r.archive=b.hasAttribute('data-arch')?'1':'';r.archivele=r.archive?dayStr():'';save();render();
  toast(`${name} ${r.archive?'archivé':'remis dans les clients en cours'}`,doUndo);
 });
 const grow=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
@@ -355,6 +377,7 @@ $('segs').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b
 $('q').addEventListener('input',e=>{q=e.target.value.trim();render()});
 $('add').addEventListener('click',()=>addRow());
 $('arcBtn').addEventListener('click',()=>{view=view==='actifs'?'archives':'actifs';filt='Tous';render()});
+$('regBtn').addEventListener('click',()=>{view='enregistres';filt='Tous';render()});
 $('tot').addEventListener('click',e=>{if(!e.target.closest('#payBtn'))return;view=view==='payes'?'actifs':'payes';filt='Tous';render();scrollTo(0,0)});
 $('undo').addEventListener('click',doUndo);
 // Minimal .xlsx writer (stored zip + inline strings, no library) so the Excel export keeps each row's colour.
@@ -403,7 +426,7 @@ $('csv').addEventListener('click',()=>{
 $('pdf').addEventListener('click',()=>{
  const v=visible(),fd=d=>d?d.split('-').reverse().join('/'):'';
  const P=rows.filter(isPaid),tp=P.reduce((a,r)=>a+num(r.montant),0);
- $('printout').innerHTML=`<h2>${view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')} · ${v.length} client${v.length>1?'s':''}</h2><table><thead><tr><th class="c"></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr${HEX[r.couleur]?` style="--rc:${HEX[r.couleur]}"`:''}><td class="c">${HEX[r.couleur]?`<i style="--rc:${HEX[r.couleur]}"></i>`:''}</td>${COLS.map(([k])=>`<td${k==='statut'?' class="st"':k==='email'?' class="em"':''}>${esc(k==='date'||k==='sortie'?fd(r[k]):k==='montant'&&r[k]?eur(num(r[k])):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>Téléphones payés : <b>${P.length}</b> · Total : <b>${eur(tp)}</b></p><div class="lg">${ST.map(st=>`<span><i style="--rc:${HEX[AUTO[st]]}"></i>${st}</span>`).join('')}</div>`;
+ $('printout').innerHTML=`<h2>${TITLE[view]} · ${new Date().toLocaleDateString('fr-FR')} · ${v.length} client${v.length>1?'s':''}</h2><table><thead><tr><th class="c"></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr${HEX[r.couleur]?` style="--rc:${HEX[r.couleur]}"`:''}><td class="c">${HEX[r.couleur]?`<i style="--rc:${HEX[r.couleur]}"></i>`:''}</td>${COLS.map(([k])=>`<td${k==='statut'?' class="st"':k==='email'?' class="em"':''}>${esc(k==='date'||k==='sortie'?fd(r[k]):k==='montant'&&r[k]?eur(num(r[k])):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>Téléphones payés : <b>${P.length}</b> · Total : <b>${eur(tp)}</b></p><div class="lg">${ST.map(st=>`<span><i style="--rc:${HEX[AUTO[st]]}"></i>${st}</span>`).join('')}</div>`;
  try{print()}catch(e){toast("Impression impossible dans ce navigateur")}
 });
 $('bk').addEventListener('click',()=>{dl(`fichier-clients-sauvegarde-${dayStr()}.json`,JSON.stringify(rows,null,1),'application/json');toast('Sauvegarde téléchargée')});
@@ -445,7 +468,7 @@ document.addEventListener('keydown',e=>{
 
 // ---- Synchro Supabase : une liste partagée entre les comptes autorisés (table public.autorises) ----
 const SB_URL='https://laijahwznaceehycoiag.supabase.co',SB_KEY='sb_publishable_j95FNfk-LTc-Djz-3Z9hQg_073VDvjt';
-const F=['id',...COLS.map(c=>c[0]),'couleur','archive','paye'];
+const F=['id',...COLS.map(c=>c[0]),'couleur','archive','archivele','paye'];
 const pick=r=>Object.fromEntries(F.map(k=>[k,String(r[k]??'')]));
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -494,7 +517,7 @@ async function resync(){
   const {data:ok,error:e1}=await sb.from('autorises').select('email').limit(1);if(e1)throw e1;
   if(!ok.length){syncState('compte non autorisé');alertMsg(`Le compte ${user.email} n'est pas autorisé à partager la liste. Il faut l'ajouter dans la base (table autorises).`);return}
   const {data,error}=await sb.from('clients').select('*');if(error)throw error;
-  data.forEach(applyRemote);dropUndo();lsSet('clients-base',base);try{api.save(rows)}catch(e){}
+  data.forEach(applyRemote);if(sweep())touched=true;dropUndo();lsSet('clients-base',base);try{api.save(rows)}catch(e){}
   rerender();await upload();
  }catch(e){syncState(navigator.onLine?'erreur de synchro':'hors ligne')}
 }
@@ -512,7 +535,7 @@ async function startSync(){
  sb.auth.onAuthStateChange((ev,s)=>{if(s?.user)setTimeout(()=>connected(s.user))});
  const {data:{session}}=await sb.auth.getSession();
  if(session)connected(session.user);else{$('auth').hidden=false;syncState('non connecté')}
- addEventListener('online',resync);
+ addEventListener('online',resync);setInterval(resync,36e5); // app left open for days: still ages the archives
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resync()});
 }
 const authMsg=t=>{$('authMsg').textContent=t};
