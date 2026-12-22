@@ -94,6 +94,8 @@ td.x button svg{width:18px;height:18px;vertical-align:middle}
 td.x button.txt{width:auto;padding:0 10px;margin-right:4px;font-size:14px;font-weight:500;color:var(--ink);background:var(--tile)}
 td.x button{width:36px;height:36px;border:0;background:none;border-radius:9px;cursor:pointer;color:var(--mut);font-size:20px;line-height:1}
 td.x button:hover{background:var(--tile2);color:var(--ink)}
+.bot{display:flex;flex-wrap:wrap;gap:0 22px;align-items:end;justify-content:space-between}
+.bot .tools{padding-top:12px;margin-left:auto}
 .tot{padding:12px 4px 0;display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px}
 .tot .lnk{margin:0;font-size:15px;text-decoration:none;border-bottom:1px solid var(--line)}
 .tot .lnk:hover{border-color:var(--ink)}
@@ -172,8 +174,6 @@ body>*:not(#printout){display:none!important}
  <div class="tools">
   <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Nom, numéro, IMEI…" aria-label="Rechercher un client"></label>
   <button class="btn" id="undo" disabled>Annuler</button>
-  <button class="btn" id="csv">Exporter Excel</button>
-  <button class="btn" id="pdf">Exporter PDF</button>
   <button class="btn" id="arcBtn">Archives</button>
   <button class="btn" id="ficBtn">Fichier client</button>
   <button class="btn" id="regBtn">Enregistré</button>
@@ -183,7 +183,7 @@ body>*:not(#printout){display:none!important}
 </header>
 <div class="alert" id="alert" role="alert" hidden></div>
 <nav class="segs" aria-label="Filtrer par suivi"><div class="seg" id="segs"></div></nav>
-<main><div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div><div class="tot" id="tot"></div></main>
+<main><div class="wrap"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div><div class="bot"><div class="tot" id="tot"></div><div class="tools"><button class="btn" id="csv">Exporter Excel</button><button class="btn" id="pdf">Exporter PDF</button></div></div></main>
 <footer><span>Enregistré automatiquement sur ce PC. Pense à faire une sauvegarde de temps en temps.<button class="lnk" id="bk">Sauvegarder</button><button class="lnk" id="rs">Restaurer</button><button class="lnk" id="logout" hidden>Déconnexion</button><input type="file" id="rsf" accept=".json,application/json" hidden></span><span><kbd>Entrée</kbd> ligne suivante · <kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau client</span></footer>
 <div class="leg" id="leg" hidden role="dialog" aria-label="Légende des couleurs"></div>
 <div class="pal" id="pal" hidden role="menu" aria-label="Choisir une couleur"></div>
@@ -265,9 +265,10 @@ addEventListener('beforeunload',()=>{if(pending)save()});
 function push(snap){undo.push(snap??JSON.stringify(rows));if(undo.length>60)undo.shift();$('undo').disabled=false}
 function doUndo(){if(!undo.length)return;rows=JSON.parse(undo.pop());$('undo').disabled=!undo.length;save();render()}
 
-const isPaid=r=>r.statut==='Cde payée';
-// A history copy ('h') that is no longer paid shows up in the archives, so it never becomes unreachable.
-const isArc=r=>r.archive==='1'||(r.archive==='h'&&!isPaid(r));
+// Paid total: main table and archives only, not "Enregistré".
+const isPaid=r=>r.statut==='Cde payée'&&r.archive!=='c'&&!isReg(r);
+// 'h' = paid copies made by older versions of "Reprendre": they age like any archived client.
+const isArc=r=>r.archive==='1'||r.archive==='h';
 // Archived for 8 days: moves to "Enregistré" (computed from the date, nothing to write). 2 months later: removed by sweep().
 const after=(day,d,m)=>{const x=new Date(day+'T12:00');x.setDate(x.getDate()+d);x.setMonth(x.getMonth()+m);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())};
 const isDay=v=>/^\d{4}-\d\d-\d\d$/.test(v||'');
@@ -277,15 +278,14 @@ console.assert(after('2026-12-22',8,0)==='2026-12-30'&&after('2026-12-22',8,2)==
 const inView=r=>view==='payes'?isPaid(r):view==='archives'?isArc(r)&&!isReg(r):view==='enregistres'?isReg(r):view==='fiches'?r.archive==='c':!r.archive;
 const TITLE={actifs:'Fichier clients',payes:'Téléphones payés',archives:'Clients archivés',enregistres:'Clients enregistrés',fiches:'Fichier client : réguliers'};
 // Only called on freshly synced rows: a PC that was off for months must not delete a client taken back elsewhere.
-// Clients archived before this date existed start counting today. Paid ones stay in the paid history so the total never drops.
+// Clients archived before this date existed start counting today.
 function sweep(){
  let n=0;
  rows=rows.filter(r=>{
   if(!isArc(r)){if(r.archivele){r.archivele='';n++}return true}
   if(!isDay(r.archivele)){r.archivele=dayStr();n++;return true}
   if(!expired(r))return true;
-  n++;if(!isPaid(r))return false;
-  r.archive='h';r.archivele='';return true;
+  n++;return false;
  });
  return n>0;
 }
@@ -349,7 +349,7 @@ body.addEventListener('click',e=>{
  const b=e.target.closest('[data-arch],[data-unarch],[data-reuse]');if(!b)return;
  const r=rows.find(x=>x.id===b.closest('tr').dataset.id);if(!r)return;
  const name=(r.prenom+' '+r.nom).trim()||'Client';
- if(b.hasAttribute('data-reuse')){push();if(isPaid(r))rows.push({...r,id:uid(),archive:'h',archivele:'',paye:r.paye||r.date});Object.assign(r,{archive:'',archivele:'',modele:'',go:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:'',paye:'',sortie:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
+ if(b.hasAttribute('data-reuse')){push();if(r.statut==='Cde payée')rows.push({...r,id:uid(),archive:'1',paye:r.paye||r.date});Object.assign(r,{archive:'',archivele:'',modele:'',go:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:'',paye:'',sortie:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
  push();r.archive=b.hasAttribute('data-arch')?'1':'';r.archivele=r.archive?dayStr():'';save();render();
  toast(`${name} ${r.archive?'archivé':'remis dans les clients en cours'}`,doUndo);
 });
