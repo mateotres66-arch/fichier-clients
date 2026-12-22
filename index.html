@@ -22,7 +22,7 @@
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 header{padding:22px max(3vw,16px) 14px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
 h1{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-size:clamp(28px,3.2vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
 .sum{color:var(--mut);margin:6px 0 0}
@@ -47,7 +47,7 @@ h1{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.08),0 2px 8px rgb(0 0 0/.05)}
 main{flex:1;padding:0 max(3vw,16px) 12px;display:flex;flex-direction:column;min-height:0}
 .wrap{flex:1;overflow:auto;border:1px solid var(--line);border-radius:14px;min-height:300px}
-table{border-collapse:separate;border-spacing:0;width:100%;min-width:1720px}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:2020px}
 th{position:sticky;top:0;z-index:1;background:var(--tile);text-align:left;font-weight:600;font-size:13px;color:var(--mut);padding:0;border-bottom:1px solid var(--line)}
 th button{all:unset;display:flex;gap:6px;align-items:center;padding:11px 10px;cursor:pointer;width:100%;box-sizing:border-box}
 th button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
@@ -70,8 +70,11 @@ th.c button{justify-content:center}
 .pal{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;gap:6px;box-shadow:0 8px 30px rgb(0 0 0/.15)}
 .pal button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:var(--c,var(--bg));color:var(--mut);cursor:pointer;padding:0;font-size:18px;line-height:1}
 .pal button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
-td input,td select{border:0;background:transparent;width:100%;padding:10px;font-size:15px;height:42px;border-radius:0}
-td input:focus,td select:focus{outline:2px solid var(--ink);outline-offset:-2px;background:var(--bg)}
+td input,td select,td textarea{border:0;background:transparent;width:100%;padding:10px;font-size:15px;height:42px;border-radius:0}
+/* Text cells: one line at rest, wrapped as a block (height set in JS) while focused */
+td textarea{display:block;resize:none;overflow:hidden;white-space:pre;line-height:22px}
+td textarea:focus{white-space:pre-wrap;overflow-wrap:anywhere}
+td input:focus,td select:focus,td textarea:focus{outline:2px solid var(--ink);outline-offset:-2px;background:var(--bg)}
 td input.mono{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 td input.bad{color:var(--err);text-decoration:underline wavy var(--err) 1px;text-underline-offset:4px}
 select.st{appearance:none;cursor:pointer;font-weight:500;padding:0 10px}
@@ -117,7 +120,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width
  tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;padding:6px;position:relative}
  td,td+td{border:0;display:block}
  td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut);padding:6px 10px 0}
- td input,td select{height:38px;padding:4px 10px 8px;font-size:16px}
+ td input,td select,td textarea{height:38px;padding:4px 10px 8px;font-size:16px}
  td.w{grid-column:1/-1}
  td.n{position:absolute;top:8px;right:140px;width:auto}
  td.n::before,td.x::before{display:none}
@@ -148,6 +151,7 @@ body>*:not(#printout){display:none!important}
 #printout tbody td{background:color-mix(in srgb,var(--rc,#fff) 22%,#fff)}
 #printout th,#printout td{border-bottom:1px solid #ddd;padding:3px 5px;text-align:left;vertical-align:top}
 #printout td.c,#printout th.c{width:14px;padding-right:0}
+#printout td.em{overflow-wrap:anywhere}
 #printout td.st{white-space:nowrap;font-weight:600}
 #printout th{background:#f2f2f2;position:static;color:#111}
 #printout i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--rc);vertical-align:middle}
@@ -217,8 +221,8 @@ const HEX=Object.fromEntries(COLORS);
 const num=v=>parseFloat(String(v??'').replace(/\s/g,'').replace(',','.').replace(/[^\d.-]/g,''))||0;
 const eur=x=>x.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const crank=c=>{const i=COLORS.findIndex(x=>x[0]===c);return i<0?99:i};
-const COLS=[['nom','Nom',''],['prenom','Prénom',''],['tel','Téléphone','mono'],['adresse','Adresse','w'],['modele','Appareil',''],['imei','IMEI','mono'],['statut','Suivi',''],['montant','Montant','mono'],['date','Entrée',''],['sortie','Sortie',''],['notes','Notes','w']];
-const W={nom:'120px',prenom:'110px',tel:'140px',adresse:'220px',modele:'140px',imei:'160px',statut:'150px',montant:'110px',date:'140px',sortie:'140px',notes:'220px'};
+const COLS=[['nom','Nom',''],['prenom','Prénom',''],['tel','Téléphone','mono'],['adresse','Adresse','w'],['email','Email','w'],['modele','Appareil',''],['go','Go','mono'],['imei','IMEI','mono'],['statut','Suivi',''],['montant','Montant','mono'],['date','Entrée',''],['sortie','Sortie',''],['notes','Notes','w']];
+const W={nom:'120px',prenom:'110px',tel:'140px',adresse:'220px',email:'220px',modele:'140px',go:'80px',imei:'160px',statut:'150px',montant:'110px',date:'140px',sortie:'140px',notes:'220px'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -227,7 +231,7 @@ const luhn=s=>{let t=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2
 const imeiOk=v=>/^\d{15}$/.test(v)&&luhn(v.slice(0,14))===+v[14];
 const fmtTel=v=>{const d=v.replace(/\D/g,'');return d.length===10?d.replace(/(\d{2})(?=\d)/g,'$1 '):v.trim()};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',modele:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:'gris',archive:'',paye:''});
+const blank=()=>({id:uid(),nom:'',prenom:'',tel:'',adresse:'',email:'',modele:'',go:'',imei:'',statut:'Reçu',date:dayStr(),notes:'',couleur:'gris',archive:'',paye:''});
 console.assert(imeiOk('490154203237518')&&!imeiOk('490154203237519'),'luhn');
 
 // Data lives in this browser's localStorage for this site; "Sauvegarder" writes a JSON copy the user keeps.
@@ -255,8 +259,10 @@ addEventListener('beforeunload',()=>{if(pending)save()});
 function push(snap){undo.push(snap??JSON.stringify(rows));if(undo.length>60)undo.shift();$('undo').disabled=false}
 function doUndo(){if(!undo.length)return;rows=JSON.parse(undo.pop());$('undo').disabled=!undo.length;save();render()}
 
-const isPaid=r=>!!(r.paye||r.statut==='Cde payée');
-const inView=r=>view==='payes'?isPaid(r):view==='archives'?r.archive==='1':!r.archive;
+const isPaid=r=>r.statut==='Cde payée';
+// A history copy ('h') that is no longer paid shows up in the archives, so it never becomes unreachable.
+const isArc=r=>r.archive==='1'||(r.archive==='h'&&!isPaid(r));
+const inView=r=>view==='payes'?isPaid(r):view==='archives'?isArc(r):!r.archive;
 const actions=r=>{const n=esc((r.prenom+' '+r.nom).trim()||'ce client');return view==='payes'?'':view==='archives'?`<button class="txt" data-reuse title="Nouvelle prise en charge avec ses coordonnées">Reprendre</button><button data-unarch aria-label="Désarchiver ${n}" title="Remettre dans les clients en cours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg></button>`:`<button data-arch aria-label="Archiver ${n}" title="Archiver (client régulier)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>`};
 function visible(){
  const n=q.toLowerCase(),nd=q.replace(/\D/g,'');
@@ -271,8 +277,8 @@ function cell(r,[k,l,c]){
  else if(k==='date'||k==='sortie')f=`<input type="date" data-k="${k}" value="${esc(v)}" aria-label="${l}">`;
  else{
   const bad=k==='imei'&&v&&!imeiOk(v);
-  const im=k==='montant'?' inputmode="decimal" placeholder="€"':k==='tel'?' inputmode="tel"':k==='imei'?' inputmode="numeric" maxlength="15"':'';
-  f=`<input data-k="${k}" class="${c}${bad?' bad':''}" value="${esc(v)}"${im} aria-label="${l}"${bad?' title="IMEI invalide : 15 chiffres attendus, contrôle Luhn"':''} autocomplete="off" spellcheck="false">`;
+  const im=k==='montant'?' inputmode="decimal" placeholder="€"':k==='tel'?' inputmode="tel"':k==='imei'?' inputmode="numeric" maxlength="15"':k==='go'?' inputmode="numeric"':k==='email'?' inputmode="email" autocapitalize="off"':'';
+  f=c!=='mono'?`<textarea rows="1" data-k="${k}"${im} aria-label="${l}" autocomplete="off" spellcheck="false">${esc(v)}</textarea>`:`<input data-k="${k}" class="${c}${bad?' bad':''}" value="${esc(v)}"${im} aria-label="${l}"${bad?' title="IMEI invalide : 15 chiffres attendus, contrôle Luhn"':''} autocomplete="off" spellcheck="false">`;
  }
  return `<td data-l="${l}" class="${c==='w'?'w':''}">${f}</td>`;
 }
@@ -286,7 +292,7 @@ function render(){
 }
 
 function counts(){
- const L=rows.filter(inView),nA=rows.filter(r=>r.archive==='1').length;
+ const L=rows.filter(inView),nA=rows.filter(isArc).length;
  const P=rows.filter(isPaid),tot=P.reduce((a,r)=>a+num(r.montant),0);
  $('tot').innerHTML=view==='payes'?`<button class="paybtn back" id="payBtn"><span class="pa" aria-hidden="true">←</span><span>Retour aux clients en cours</span></button><span>Total : <b>${eur(tot)}</b> pour ${P.length} téléphone${P.length>1?'s':''}</span>`:`<button class="paybtn" id="payBtn" title="Voir tous les téléphones payés"><span>Téléphones payés</span><span class="pn">${P.length}</span><span class="pt">${eur(tot)}</span><span class="pa" aria-hidden="true">→</span></button>`;
  $('arcBtn').textContent=view==='actifs'?`Archives (${nA})`:'← Clients en cours';document.querySelector('h1').textContent=view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients';
@@ -313,26 +319,29 @@ body.addEventListener('click',e=>{
  const b=e.target.closest('[data-arch],[data-unarch],[data-reuse]');if(!b)return;
  const r=rows.find(x=>x.id===b.closest('tr').dataset.id);if(!r)return;
  const name=(r.prenom+' '+r.nom).trim()||'Client';
- if(b.hasAttribute('data-reuse')){push();if(isPaid(r))rows.push({...r,id:uid(),archive:'h',paye:r.paye||r.date});Object.assign(r,{archive:'',modele:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:'',paye:'',sortie:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
+ if(b.hasAttribute('data-reuse')){push();if(isPaid(r))rows.push({...r,id:uid(),archive:'h',paye:r.paye||r.date});Object.assign(r,{archive:'',modele:'',go:'',imei:'',statut:'Reçu',couleur:AUTO['Reçu'],date:dayStr(),notes:'',montant:'',paye:'',sortie:''});view='actifs';filt='Tous';q='';$('q').value='';sort={k:'date',dir:1};save();render();document.querySelector(`tr[data-id="${r.id}"] [data-k=modele]`)?.focus();toast(`Nouvelle prise en charge pour ${name}`,doUndo);return}
  push();r.archive=b.hasAttribute('data-arch')?'1':'';save();render();
  toast(`${name} ${r.archive?'archivé':'remis dans les clients en cours'}`,doUndo);
 });
-body.addEventListener('focusin',e=>{if(e.target.dataset.k)before=JSON.stringify(rows)});
-body.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const r=rows.find(x=>x.id===e.target.closest('tr').dataset.id);r[k]=k==='imei'?e.target.value.replace(/\D/g,'').slice(0,15):e.target.value;if(k==='imei')e.target.value=r[k];saveSoon();if(k==='montant')counts()});
+const grow=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
+body.addEventListener('focusin',e=>{const t=e.target;if(t.dataset.k)before=JSON.stringify(rows);if(t.tagName==='TEXTAREA')grow(t)});
+body.addEventListener('focusout',e=>{const t=e.target;if(t.tagName==='TEXTAREA'){t.style.height='';t.scrollLeft=t.scrollTop=0}});
+body.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const r=rows.find(x=>x.id===e.target.closest('tr').dataset.id);if(e.target.tagName==='TEXTAREA'){if(/[\r\n]/.test(e.target.value))e.target.value=e.target.value.replace(/\s*[\r\n]+\s*/g,' ');grow(e.target)}r[k]=k==='imei'?e.target.value.replace(/\D/g,'').slice(0,15):e.target.value;if(k==='imei')e.target.value=r[k];saveSoon();if(k==='montant')counts()});
 body.addEventListener('change',e=>{
  const t=e.target,k=t.dataset.k;if(!k)return;
  const r=rows.find(x=>x.id===t.closest('tr').dataset.id);
  if(k==='tel'){r.tel=fmtTel(t.value);t.value=r.tel}
  if(k==='imei'){const bad=r.imei&&!imeiOk(r.imei);t.classList.toggle('bad',!!bad);t.title=bad?'IMEI invalide : 15 chiffres attendus, contrôle Luhn':''}
- if(k==='statut'){t.className='st s'+SC[t.value];t.style.setProperty('--sc',HEX[AUTO[t.value]]);r.statut=t.value;if(r.statut==='Cde payée'){if(!r.paye)r.paye=dayStr();if(!r.sortie){r.sortie=dayStr();const so=t.closest('tr').querySelector('[data-k=sortie]');if(so)so.value=r.sortie}}else if(['Reçu','Diagnostic','En réparation','Commande en attente','Annulé'].includes(r.statut))r.paye='';r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts();if(r.statut==='Cde payée')tr.querySelector('[data-k=montant]')?.focus()}
+ if(k==='statut'){t.className='st s'+SC[t.value];t.style.setProperty('--sc',HEX[AUTO[t.value]]);r.statut=t.value;if(r.statut==='Cde payée'){if(!r.paye)r.paye=dayStr();if(!r.sortie){r.sortie=dayStr();const so=t.closest('tr').querySelector('[data-k=sortie]');if(so)so.value=r.sortie}}else r.paye='';r.couleur=AUTO[r.statut]||r.couleur;const tr=t.closest('tr'),h=HEX[r.couleur];tr.classList.toggle('tint',!!h);tr.style.setProperty('--rc',h||'');const cb=tr.querySelector('[data-color]');cb.style.setProperty('--c',h||'transparent');cb.setAttribute('aria-label','Couleur : '+(r.couleur||'aucune'));counts();if(r.statut==='Cde payée')tr.querySelector('[data-k=montant]')?.focus()}
  if(before&&before!==JSON.stringify(rows))push(before);before=JSON.stringify(rows);save();
 });
 body.addEventListener('keydown',e=>{
  const t=e.target,k=t.dataset.k;if(!k||e.isComposing)return;
  const tr=t.closest('tr');let to=null;
- if(e.key==='Enter'&&t.tagName==='INPUT'){e.preventDefault();t.blur();to=tr.nextElementSibling;if(!to){addRow(k);return}}
- else if(e.key==='ArrowDown'&&t.type!=='date'&&t.tagName==='INPUT')to=tr.nextElementSibling;
- else if(e.key==='ArrowUp'&&t.type!=='date'&&t.tagName==='INPUT')to=tr.previousElementSibling;
+ const txt=/INPUT|TEXTAREA/.test(t.tagName),nav=txt&&t.type!=='date'&&t.offsetHeight<50; // expanded on several lines: arrows move inside the text
+ if(e.key==='Enter'&&txt){e.preventDefault();t.blur();to=tr.nextElementSibling;if(!to){addRow(k);return}}
+ else if(e.key==='ArrowDown'&&nav)to=tr.nextElementSibling;
+ else if(e.key==='ArrowUp'&&nav)to=tr.previousElementSibling;
  if(to){e.preventDefault();const f=to.querySelector(`[data-k="${k}"]`);f?.focus();f?.select?.()}
 });
 body.addEventListener('click',e=>{
@@ -376,7 +385,7 @@ function xlsxBlob(list){
   out.push(`<row r="${n}">${COLS.map(([k],i)=>k==='montant'&&num(r[k])?N(L(i)+n,num(r[k]),s):S(L(i)+n,(k==='date'||k==='sortie')&&r[k]?r[k].split('-').reverse().join('/'):r[k],s)).join('')}${S(L(COLS.length)+n,r.couleur,s)}</row>`)});
  const P=rows.filter(isPaid),m=list.length+3;
  out.push(`<row r="${m}">${S('A'+m,'Téléphones payés',1)}${N('B'+m,P.length,1)}${S('C'+m,'Total (€)',1)}${N('D'+m,P.reduce((a,r)=>a+num(r.montant),0),1)}</row>`);
- const W=[16,14,16,30,18,18,20,12,12,12,30,10];
+ const W=[16,14,16,30,28,18,8,18,20,12,12,12,30,10];
  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${head.map((_,i)=>`<col min="${i+1}" max="${i+1}" width="${W[i]||14}" customWidth="1"/>`).join('')}</cols><sheetData>${out.join('')}</sheetData></worksheet>`;
  const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',ct='application/vnd.openxmlformats-officedocument.spreadsheetml';
  return zipBlob([
@@ -394,7 +403,7 @@ $('csv').addEventListener('click',()=>{
 $('pdf').addEventListener('click',()=>{
  const v=visible(),fd=d=>d?d.split('-').reverse().join('/'):'';
  const P=rows.filter(isPaid),tp=P.reduce((a,r)=>a+num(r.montant),0);
- $('printout').innerHTML=`<h2>${view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')} · ${v.length} client${v.length>1?'s':''}</h2><table><thead><tr><th class="c"></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr${HEX[r.couleur]?` style="--rc:${HEX[r.couleur]}"`:''}><td class="c">${HEX[r.couleur]?`<i style="--rc:${HEX[r.couleur]}"></i>`:''}</td>${COLS.map(([k])=>`<td${k==='statut'?' class="st"':''}>${esc(k==='date'||k==='sortie'?fd(r[k]):k==='montant'&&r[k]?eur(num(r[k])):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>Téléphones payés : <b>${P.length}</b> · Total : <b>${eur(tp)}</b></p><div class="lg">${ST.map(st=>`<span><i style="--rc:${HEX[AUTO[st]]}"></i>${st}</span>`).join('')}</div>`;
+ $('printout').innerHTML=`<h2>${view==='payes'?'Téléphones payés':view==='archives'?'Clients archivés':'Fichier clients'} · ${new Date().toLocaleDateString('fr-FR')} · ${v.length} client${v.length>1?'s':''}</h2><table><thead><tr><th class="c"></th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${v.map(r=>`<tr${HEX[r.couleur]?` style="--rc:${HEX[r.couleur]}"`:''}><td class="c">${HEX[r.couleur]?`<i style="--rc:${HEX[r.couleur]}"></i>`:''}</td>${COLS.map(([k])=>`<td${k==='statut'?' class="st"':k==='email'?' class="em"':''}>${esc(k==='date'||k==='sortie'?fd(r[k]):k==='montant'&&r[k]?eur(num(r[k])):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table><p>Téléphones payés : <b>${P.length}</b> · Total : <b>${eur(tp)}</b></p><div class="lg">${ST.map(st=>`<span><i style="--rc:${HEX[AUTO[st]]}"></i>${st}</span>`).join('')}</div>`;
  try{print()}catch(e){toast("Impression impossible dans ce navigateur")}
 });
 $('bk').addEventListener('click',()=>{dl(`fichier-clients-sauvegarde-${dayStr()}.json`,JSON.stringify(rows,null,1),'application/json');toast('Sauvegarde téléchargée')});
