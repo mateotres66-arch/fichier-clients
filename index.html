@@ -67,7 +67,7 @@ th.c button{justify-content:center}
 .leg div{display:flex;gap:10px;align-items:center}
 .leg i{width:18px;height:18px;border-radius:50%;background:var(--c);flex:none}
 .leg p{margin:4px 0 0;color:var(--mut);font-size:13px}
-.pal{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;gap:6px;box-shadow:0 8px 30px rgb(0 0 0/.15)}
+.pal{position:fixed;flex-wrap:wrap;max-width:calc(100vw - 16px);z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;gap:6px;box-shadow:0 8px 30px rgb(0 0 0/.15)}
 .pal button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:var(--c,var(--bg));color:var(--mut);cursor:pointer;padding:0;font-size:18px;line-height:1}
 .pal button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
 td input,td select,td textarea{border:0;background:transparent;width:100%;padding:10px;font-size:15px;height:42px;border-radius:0}
@@ -212,11 +212,11 @@ body>*:not(#printout){display:none!important}
 <script>
 {
 const KEY='clients-tel-v1';
-const ST=['Reçu','Diagnostic','En réparation','Commande en attente','Cde payée','Prêt','Information manquante','Annulé'];
-const SC={'Reçu':0,'Diagnostic':1,'En réparation':2,'Commande en attente':1,'Cde payée':2,'Prêt':3,'Information manquante':5,'Annulé':4};
+const ST=['Reçu','Diagnostic','En réparation','Commande en attente','Cde payée','En préparation','Prêt','Information manquante','Annulé'];
+const SC={'Reçu':0,'Diagnostic':1,'En réparation':2,'Commande en attente':1,'Cde payée':2,'En préparation':2,'Prêt':3,'Information manquante':5,'Annulé':4};
 // Colour set automatically when the tracking status changes (still editable with the dot).
-const AUTO={'Reçu':'gris','Diagnostic':'bleu','En réparation':'rose','Commande en attente':'orange','Cde payée':'vert','Prêt':'jaune','Information manquante':'violet','Annulé':'rouge'};
-const COLORS=[['rouge','#e5484d'],['rose','#d6409f'],['orange','#e8590c'],['jaune','#f2d024'],['vert','#30a46c'],['bleu','#3e63dd'],['violet','#8e4ec6'],['gris','#8b8d98']];
+const AUTO={'Reçu':'gris','Diagnostic':'bleu','En réparation':'rose','Commande en attente':'orange','Cde payée':'vert','En préparation':'turquoise','Prêt':'jaune','Information manquante':'violet','Annulé':'rouge'};
+const COLORS=[['rouge','#e5484d'],['rose','#d6409f'],['orange','#e8590c'],['jaune','#f2d024'],['vert','#30a46c'],['turquoise','#00b8d4'],['bleu','#3e63dd'],['violet','#8e4ec6'],['gris','#8b8d98']];
 const HEX=Object.fromEntries(COLORS);
 const num=v=>parseFloat(String(v??'').replace(/\s/g,'').replace(',','.').replace(/[^\d.-]/g,''))||0;
 const eur=x=>x.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
